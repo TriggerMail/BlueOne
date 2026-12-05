@@ -1,0 +1,13 @@
+// ==UserScript==
+// @name         IO Domain Allowlist Tools
+// @namespace    bluecore.cam
+// @author       Aditya Anmol
+// @version      1.4.2
+// @description  Bulk Add domains to the InsiderOne Domain Allowlist, and flag template domains that are not allowlisted in the Architect HTML editor.
+// @match        https://*.inone.useinsider.com/*
+// @run-at       document-idle
+// @grant        none
+// @homepageURL  https://github.com/TriggerMail/BlueOne/tree/main/tools/io-bulk-domain-allowlist
+// @updateURL    https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js
+// @downloadURL  https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js
+// ==/UserScript==
