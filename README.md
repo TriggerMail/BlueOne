@@ -1,0 +1,37 @@
+# BlueOne
+
+**The best of Bluecore, built into Insider One.**
+
+BlueOne is the home for tools built by the Bluecore CAM team to close product gaps during the Bluecore to InsiderOne migration. Each tool brings a proven Bluecore capability into the InsiderOne panel.
+
+## Tools
+
+| Tool | What it does | Folder | Install |
+|---|---|---|---|
+| Proofly | Renders the IO email across real email clients (Mailgun Inspect) inside the design screen | [`Proofly`](Proofly) | [Install page](https://triggermail.github.io/BlueOne/Proofly/installation/) |
+| ProofSet | Bluecore-style proof set in the IO email editor: previews the email for a sample of customers in a segment | [`tools/proofset`](tools/proofset) | [Userscript](https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js) |
+| IO Bulk Domain Allowlist | Bulk-adds domains to the IO Domain Allowlist and flags template domains that are not allowlisted | [`tools/io-bulk-domain-allowlist`](tools/io-bulk-domain-allowlist) | [Userscript](https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js) / [Extension](tools/io-bulk-domain-allowlist/dist) |
+
+Each tool's own README has full install, update and development steps.
+
+## How the repo is organized
+
+BlueOne keeps the tools together for easy management, but every tool is independent:
+
+- **One folder per tool** under `tools/`. Everything a tool needs (source, build script, builds, README, CHANGELOG, version) lives inside its folder. Nothing is shared between tools.
+- **Own install links.** Each tool installs from its own file path. There is no shared installer.
+- **Own versions.** Each tool keeps its own version number and bumps it on its own schedule.
+- **Prefixed tags.** Releases are tagged per tool: `proofset-v1.0.0`, `io-bulk-domain-allowlist-v1.4.2`.
+- **Prefixed branches.** A tool that needs extra release channels gets branches named after it (`proofset-staging`, `proofset-preprod`). Those branches only change files in that tool's folder, so merging them into `main` never touches another tool.
+- **Commits touch one tool.** Keep each commit inside one tool's folder and start the message with the tool name, e.g. `proofset: ...`.
+
+## Adding a tool
+
+1. Create `tools/<tool-name>/` (lowercase, hyphens, no spaces).
+2. Put the tool's code, README and build files inside it.
+3. Point its install and update URLs at `https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/<tool-name>/...`.
+4. Add a row to the table above.
+
+## Removing a tool
+
+Delete its folder under `tools/`, remove its row from the table above, and delete any branches named after it. No other tool is affected.
