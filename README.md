@@ -8,7 +8,7 @@ BlueOne is the home for tools built by the Bluecore CAM team to close product ga
 
 | Tool | What it does | Folder | Install |
 |---|---|---|---|
-| Proofly | Renders the IO email across real email clients (Mailgun Inspect) inside the design screen | [`Proofly`](Proofly) | [Install page](https://triggermail.github.io/BlueOne/Proofly/installation/) |
+| Proofly | Renders the IO email across real email clients (Mailgun Inspect) inside the design screen | [`tools/proofly`](tools/proofly) | [Install page](https://triggermail.github.io/BlueOne/tools/proofly/installation/) |
 | ProofSet | Bluecore-style proof set in the IO email editor: previews the email for a sample of customers in a segment | [`tools/proofset`](tools/proofset) | [Userscript](https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js) |
 | IO Bulk Domain Allowlist | Bulk-adds domains to the IO Domain Allowlist and flags template domains that are not allowlisted | [`tools/io-bulk-domain-allowlist`](tools/io-bulk-domain-allowlist) | [Userscript](https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js) / [Extension](tools/io-bulk-domain-allowlist/dist) |
 

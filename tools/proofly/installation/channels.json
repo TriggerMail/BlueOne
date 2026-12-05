@@ -1,0 +1,26 @@
+{
+  "sourceRepo": "adityanmol/Proofly",
+  "sourcePath": "proofly.user.js",
+  "siteBase": "https://triggermail.github.io/BlueOne/tools/proofly/installation",
+  "bakedOrigin": "https://mailgun-inspect-proxy-624938529985.us-central1.run.app",
+  "channels": [
+    {
+      "id": "prod",
+      "branch": "main",
+      "file": "proofly",
+      "name": "Proofly",
+      "namespace": "InsiderOne",
+      "proxy": "https://mailgun-inspect-proxy-edljlv445q-uc.a.run.app",
+      "fallback": "https://mailgun-inspect-proxy-624938529985.us-central1.run.app"
+    },
+    {
+      "id": "preprod",
+      "branch": "pre-prod",
+      "file": "proofly-preprod",
+      "name": "Proofly (pre-prod)",
+      "namespace": "InsiderOne-preprod",
+      "proxy": "https://mailgun-inspect-proxy-preprod-edljlv445q-uc.a.run.app",
+      "fallback": "https://mailgun-inspect-proxy-preprod-624938529985.us-central1.run.app"
+    }
+  ]
+}

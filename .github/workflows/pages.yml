@@ -1,0 +1,86 @@
+# Publishes the BlueOne GitHub Pages site: https://triggermail.github.io/BlueOne/
+#
+# The site is this repo as-is, plus the Proofly install files, which are built from the
+# private adityanmol/Proofly repo (prod from branch main, pre-prod from branch pre-prod).
+# Runs on every push, every 15 minutes (so a Proofly release reaches the site without
+# anyone touching this repo), and on demand (Actions > Pages > Run workflow).
+#
+# One-time setup (repo admin):
+#   1. Settings > Pages > Build and deployment > Source: GitHub Actions
+#   2. Settings > Secrets and variables > Actions > New repository secret
+#        PROOFLY_SOURCE_TOKEN = fine-grained token, read-only "Contents" on adityanmol/Proofly
+name: Pages
+
+on:
+  push:
+    branches: [main, master]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          rsync -a --exclude .git --exclude .github --exclude _site ./ _site/
+          touch _site/.nojekyll
+
+      - name: Build Proofly install files
+        env:
+          SOURCE_TOKEN: ${{ secrets.PROOFLY_SOURCE_TOKEN }}
+          ERRORS_FILE: ${{ runner.temp }}/proofly-build-errors.txt
+        run: node tools/proofly/installation/build.mjs _site/tools/proofly/installation
+
+      - name: Anything new?
+        id: diff
+        run: |
+          base="https://triggermail.github.io/BlueOne/tools/proofly/installation"
+          changed=no
+          for f in proofly.user.js proofly-preprod.user.js; do
+            [ -f "_site/tools/proofly/installation/$f" ] || continue
+            live="$(curl -fsSL "$base/$f" | sha256sum | cut -d' ' -f1 || true)"
+            new="$(sha256sum "_site/tools/proofly/installation/$f" | cut -d' ' -f1)"
+            [ "$live" = "$new" ] || changed=yes
+          done
+          # Scheduled runs only publish when a Proofly file changed; pushes and manual runs always do.
+          if [ "${{ github.event_name }}" != "schedule" ]; then changed=yes; fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "Publish: $changed"
+
+      - if: steps.diff.outputs.changed == 'yes'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - if: steps.diff.outputs.changed == 'yes'
+        id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Report Proofly build problems
+        run: |
+          if [ -f "$RUNNER_TEMP/proofly-build-errors.txt" ]; then
+            cat "$RUNNER_TEMP/proofly-build-errors.txt"
+            echo "::error::Proofly install files could not be fully rebuilt (see above). GitHub emails you about this failed run."
+            exit 1
+          fi
