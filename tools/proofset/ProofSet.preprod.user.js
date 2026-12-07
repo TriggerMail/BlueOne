@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.6
+// @version      1.2.16
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.6';
+  const VERSION = '1.2.16';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/TriggerMail/BlueOne/proofset-preprod/tools/proofset/ProofSet.preprod.user.js';
@@ -108,9 +108,42 @@
     return [...set];
   }
 
+  // The editor's Vuex store lives as long as the page, so it is looked up once (the lookup walks the DOM).
+  let storeCache = null;
   function store() {
+    if (storeCache && storeCache.getters) return storeCache;
     const vm = vueVms()[0];
-    return vm && vm.$root && vm.$root.$store;
+    storeCache = (vm && vm.$root && vm.$root.$store) || null;
+    return storeCache;
+  }
+
+  // True when the Design step has an email to preview (HTML with visible text, an image or a table).
+  // Checked on each page-watcher tick; the parse is skipped while the HTML is unchanged.
+  let tplCheck = { html: null, ok: false };
+  function hasTemplate() {
+    let html = '';
+    try { const g = store() && store().getters; html = (g && g['EMAIL_LOCALIZATION_STORE/getTemplateHTML']) || ''; } catch (e) { /* not ready */ }
+    if (html === tplCheck.html) return tplCheck.ok;
+    let ok = false;
+    if (html && html.trim()) {
+      try {
+        const body = new DOMParser().parseFromString(html, 'text/html').body;
+        ok = !!body && (/\S/.test(body.textContent || '') || !!body.querySelector('img,table'));
+      } catch (e) { ok = true; }
+    }
+    tplCheck = { html, ok };
+    return ok;
+  }
+  function paintCtaState() {
+    const btn = document.getElementById(`ps-btn-${CHANNEL}`);
+    if (!btn) return;
+    const ok = hasTemplate();
+    if (btn.disabled === !ok) return;
+    btn.disabled = !ok;
+    btn.parentElement.title = ok ? '' : 'Add or build a design for this email first; ProofSet previews the design.'; // disabled buttons get no hover in some browsers
+    btn.title = ok
+      ? "Preview this email for customers in this campaign's audience" + (IS_PROD ? '' : ' (pre-prod build)')
+      : 'Add or build a design for this email first; ProofSet previews the design.';
   }
 
   async function api(url, opts = {}) {
@@ -189,6 +222,54 @@
   // Also picks up "Attributes: Email Address is / contains a@x.com, b@y.com" conditions: full email
   // addresses listed in the rule (type 'emails'). Partial values such as "@brand.com" are ignored.
   const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+  /* ---------------- test send ---------------- */
+  // Same request as IO's own "Save and Send" in Preview and Test Message:
+  //   POST /newsletter/{campaignId}/test-campaign  { email: "a@x.com, b@y.com", variation, receiveAs? }
+  // receiveAs = Profile ID of the customer the test is personalized as; without it IO sends as Anonymous.
+  // IO sends the campaign's SAVED design, so ProofSet only sends when the editor has no unsaved changes.
+  const TEST_MAX = 15; // IO's own limit per test send
+  let lastTestRecipients = null; // remembered for this page only
+  function ioRememberedRecipients() {
+    for (const k of ['rememberEmailsList', 'test-email-addresses']) {
+      try {
+        const v = JSON.parse(localStorage.getItem(k) || 'null');
+        if (Array.isArray(v)) { const ok = v.filter((e) => EMAIL_RE.test(String(e))); if (ok.length) return ok.slice(0, TEST_MAX); }
+      } catch (e) { /* ignore */ }
+    }
+    return [];
+  }
+  const editorVm = () => vueVms().find((v) => v.$options && v.$options.methods && v.$options.methods.hasUnsavedPageChanges);
+  function designHasUnsavedChanges() {
+    const v = editorVm();
+    if (v) { try { return !!v.hasUnsavedPageChanges(); } catch (e) { /* fall through */ } }
+    const g = store() && store().getters;
+    return !!(g && g['COMMON_STORE/getInitialStateChanged']);
+  }
+  // IO's own save of the Design step (validates, saves, shows IO's message; stays on the page).
+  async function saveDesignInIO() {
+    const v = editorVm();
+    if (!v || typeof v.save !== 'function') throw new Error("ProofSet couldn't reach IO's save. Save the design in IO, then send the test.");
+    const ok = await v.save();
+    if (ok !== true || designHasUnsavedChanges()) throw new Error('IO did not save the design (check the messages in IO), so the test was not sent.');
+  }
+  function testSendBlockedReason() {
+    const g = store() && store().getters;
+    const role = String((g && g['COMMON_STORE_NEW/getUserRole']) || '');
+    if (/view|read/i.test(role)) return "Your IO role can't send test messages.";
+    if (!(g && g['EMAIL_LOCALIZATION_STORE/getActiveVariationId'])) return "ProofSet couldn't read this campaign's active variation.";
+    return '';
+  }
+  async function sendTestEmail(campaignId, emails, receiveAs) {
+    const g = store() && store().getters;
+    const variation = Number(g && g['EMAIL_LOCALIZATION_STORE/getActiveVariationId']);
+    if (!variation) throw new Error("ProofSet couldn't read this campaign's active variation.");
+    const body = { email: emails.join(', '), variation };
+    if (receiveAs) body.receiveAs = receiveAs;
+    const { status, json } = await api(`/newsletter/${encodeURIComponent(campaignId)}/test-campaign`, { method: 'POST', body: JSON.stringify(body) });
+    if (status !== 200 || !json || json.status !== 'success') throw new Error((json && json.message) || `The test could not be sent (HTTP ${status}).`);
+    return json.message || 'Your test message has been sent successfully.';
+  }
   function readRecipientRule() {
     for (const vm of vueVms()) {
       const qd = vm.$data && vm.$data.queryDescriptions;
@@ -521,6 +602,41 @@
 
   // The width an email template is built at: the widest table width declared in its HTML
   // (width="700", width:700px or max-width:700px), between 320 and 1400px. Defaults to 600.
+  // Mobile view is drawn as a phone (CSS only): bezel, Dynamic Island, status bar, home indicator.
+  // The email iframe always sits inside this wrapper (moving an iframe would reload it); in Desktop view
+  // the wrapper has no styling and the phone parts are hidden.
+  const PHONE_STATUS_ICONS = '<svg width="18" height="11" viewBox="0 0 18 11" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg>'
+    + '<svg width="16" height="11" viewBox="0 0 16 11" aria-hidden="true"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.1-1.2A10.2 10.2 0 0 0 8 .6 10.2 10.2 0 0 0 .9 3.4L2 4.6a8.6 8.6 0 0 1 6-2.4Zm0 3.3c1.4 0 2.7.5 3.7 1.4l1.1-1.2A7.1 7.1 0 0 0 8 3.9a7.1 7.1 0 0 0-4.8 1.8l1.1 1.2A5.5 5.5 0 0 1 8 5.5Zm0 3.3c.6 0 1.1.2 1.5.6L8 11 6.5 9.4c.4-.4.9-.6 1.5-.6Z"/></svg>'
+    + '<span class="ps-batt" aria-hidden="true"><span></span></span>';
+  // Status bar clock: the viewer's own local time (hours:minutes, like a phone), kept current while shown.
+  const phoneTime = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AaPp]\.?[Mm]\.?$/, '');
+  let phoneClock = null;
+  function startPhoneClock() {
+    const paint = () => {
+      const els = document.querySelectorAll('.ps-dev-time');
+      if (!els.length) { clearInterval(phoneClock); phoneClock = null; return; }
+      const t = phoneTime();
+      els.forEach((e) => { if (e.textContent !== t) e.textContent = t; });
+    };
+    paint();
+    if (!phoneClock) phoneClock = setInterval(paint, 15000);
+  }
+  const phoneWrap = (inner) => `<div class="ps-dev"><div class="ps-dev-screen"><div class="ps-dev-status"><span class="ps-dev-time">${phoneTime()}</span><span class="ps-dev-island"></span><span class="ps-dev-icons">${PHONE_STATUS_ICONS}</span></div>${inner}<div class="ps-dev-home"></div></div></div>`;
+  // Real phone proportions, as in Chrome's device toolbar (iPhone 12 / 13 / 14: 390 x 844 CSS px).
+  // The phone is never squashed: when there's less room it is scaled down as a whole (CSS zoom).
+  const PHONE_W = 390, PHONE_H = 844, PHONE_BEZEL = 12, PHONE_STATUS_H = 50;
+  function fitPhone(dev, ifr, availPx) {
+    startPhoneClock();
+    ifr.style.width = PHONE_W + 'px';
+    ifr.style.height = (PHONE_H - PHONE_STATUS_H) + 'px';
+    const zoom = Math.max(0.45, Math.min(1, availPx / (PHONE_H + 2 * PHONE_BEZEL)));
+    if (dev) dev.style.zoom = String(Math.round(zoom * 1000) / 1000);
+  }
+  function unfitPhone(dev) { if (dev) dev.style.zoom = ''; }
+
+  // Scrollbars hidden inside the displayed email (it still scrolls); used for the popup and the proof page.
+  const NO_SCROLLBAR_CSS = '<style data-ps>html,body{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}</style>';
+  const withHiddenScrollbars = (html) => (/<\/head>/i.test(html) ? html.replace(/<\/head>/i, NO_SCROLLBAR_CSS + '</head>') : NO_SCROLLBAR_CSS + html);
   function builtWidth(html) {
     let w = 0;
     const take = (v) => { const n = parseInt(v, 10); if (n >= 320 && n <= 1400 && n > w) w = n; };
@@ -608,7 +724,9 @@
      so the footer reads: Proofly | ProofSet | Preview and Test Message | Save and Continue. */
   #ecp-cta{order:-1}
   .ps-btn{display:flex;align-items:center;gap:8px;height:40px;padding:8px 14px;box-sizing:border-box;border-radius:4px;border:1px solid #0a2ecc;background:#fff;color:#0a2ecc;font-family:Figtree,system-ui,-apple-system,sans-serif;font-size:15px;font-weight:400;cursor:pointer;white-space:nowrap;line-height:1}
-  .ps-btn:hover{background:#eef1fd}
+  .ps-btn:hover:not(:disabled){background:#eef1fd}
+  .ps-btn:disabled{border-color:#c9d0d9;color:#9aa3b2;background:#f7f8fa;cursor:not-allowed}
+  .ps-btn:disabled .ps-pre{background:#9aa3b2}
   .ps-btn svg{flex:none}
   .ps-btn .ps-pre{font-size:9px;font-weight:700;letter-spacing:.72px;background:#0a2ecc;color:#fff;border-radius:4px;padding:2px 4px;position:relative;top:-4.5px}
   .ps-btn.is-pre{border-style:dashed}
@@ -720,6 +838,8 @@
   .ps-msubbar{position:relative;z-index:2;flex:none;display:flex;align-items:flex-start;gap:16px;padding:14px 20px;border-bottom:1px solid #e1e5ea;background:#fff}
   .ps-msubbar .ps-mnav{margin-left:auto}
   .ps-mtitle{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .ps-mtitlewrap{min-width:0}
+  .ps-mcamp{font-size:12px;color:#656f85;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ps-mtitle h3{margin:0;min-width:0;font-size:20px;font-weight:600;line-height:1.3;color:#2c3546;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ps-mtitle .who{color:#0a2ecc;text-decoration:none}
   .ps-mnav{display:flex;align-items:center;gap:4px;flex:none;font-size:13px;color:#656f85;white-space:nowrap}
@@ -735,7 +855,7 @@
   .ps-mright{display:flex;align-items:center;gap:8px}
   .ps-ibtn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:30px;box-sizing:border-box;padding:0;border:1px solid #b7c3f7;border-radius:4px;background:#fff;color:#0a2ecc;cursor:pointer;text-decoration:none}
   .ps-ibtn:hover:not(:disabled){background:#eef1fd}
-  .ps-ibtn.on{background:#0a2ecc;border-color:#0a2ecc;color:#fff}
+  .ps-ibtn.on,.ps-ibtn.on:hover:not(:disabled){background:#0a2ecc;border-color:#0a2ecc;color:#fff;cursor:default}
   .ps-ibtn:disabled{color:#c9d0d9;border-color:#e1e5ea;cursor:not-allowed}
   .ps-igrp{display:inline-flex}
   .ps-igrp .ps-ibtn{border-radius:0}
@@ -755,6 +875,100 @@
   .ps-tip.tip-r::after{left:auto;right:0;transform:translateY(-2px)}
   .ps-tip.tip-r:hover::after{transform:translateY(0)}
   .ps-tipwrap{display:inline-flex}
+  /* IO's stylesheet gives many elements "transition: .5s", which made layout changes (Desktop <-> Mobile)
+     slide across the screen. ProofSet's elements opt out; its own deliberate transitions come back below. */
+  #ps-overlay,#ps-overlay *,#ps-zoom,#ps-zoom *,#ps-page,#ps-page *,#ps-toast,#ps-toast *{transition:none}
+  #ps-overlay .ps-card{transition:.5s}
+  #ps-overlay .ps-tip::after,#ps-zoom .ps-tip::after,#ps-page .ps-tip::after{transition:opacity .12s ease,transform .12s ease}
+  #ps-page .ps-copy{transition:background .15s ease,transform .08s ease}
+  #ps-overlay .ps-audbtn .car{transition:transform .15s ease}
+  /* Phone frame (Mobile view). */
+  .ps-dev{position:relative;margin:0 auto;width:max-content}
+  .ps-dev-status,.ps-dev-home{display:none}
+  .ps-dev-screen{position:relative}
+  .is-mobile .ps-mframe{outline:0;padding:4px 0 20px;background:none;min-width:0;width:auto;overflow:visible} /* room for the phone's shadow */
+  .is-mobile .ps-dev{padding:12px;border-radius:60px;background:linear-gradient(145deg,#c9ccd2,#9ea2aa);box-shadow:inset 0 0 0 2px #d9dce1,inset 0 0 0 6px #8e929a,0 0 0 1px #8a8e96,0 14px 30px rgba(17,24,39,.18)}
+  .is-mobile .ps-dev::before{content:"";position:absolute;right:-3px;top:190px;width:3px;height:96px;border-radius:0 3px 3px 0;background:#a6aab1}
+  .is-mobile .ps-dev::after{content:"";position:absolute;left:-3px;top:150px;width:3px;height:140px;border-radius:3px 0 0 3px;background:linear-gradient(#a6aab1 0 38%,transparent 38% 52%,#a6aab1 52%)}
+  .is-mobile .ps-dev-screen{border-radius:48px;box-shadow:0 0 0 2px #2c2f35;overflow:hidden;background:#fff}
+  .is-mobile .ps-dev-status{display:flex;justify-content:space-between;align-items:center;height:50px;padding:0 26px 0 34px;box-sizing:border-box;background:#fff;color:#000;font:600 15px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",Figtree,sans-serif}
+  .ps-dev-island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:112px;height:32px;border-radius:20px;background:#000}
+  .ps-dev-icons{display:inline-flex;align-items:center;gap:6px}.ps-dev-icons svg{fill:#000}
+  .ps-batt{position:relative;display:inline-block;width:24px;height:11px;border:1.5px solid rgba(0,0,0,.4);border-radius:3.5px;box-sizing:border-box;margin-left:1px}
+  .ps-batt::after{content:"";position:absolute;right:-4px;top:2.5px;width:2px;height:4px;border-radius:0 1px 1px 0;background:rgba(0,0,0,.4)}
+  .ps-batt span{position:absolute;inset:1px;width:75%;border-radius:1.5px;background:#000}
+  .is-mobile .ps-dev-home{display:block;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(0,0,0,.82);pointer-events:none}
+  .is-mobile .ps-dev iframe{display:block;margin:0}
+  /* Mobile view: scrolling stays, scrollbars hidden. */
+  #ps-zoom.is-mobile .ps-mb,#ps-page.is-mobile .ps-pframe,#ps-page.is-mobile .ps-pbody{scrollbar-width:none;-ms-overflow-style:none}
+  #ps-zoom.is-mobile .ps-mb::-webkit-scrollbar,#ps-page.is-mobile .ps-pframe::-webkit-scrollbar,#ps-page.is-mobile .ps-pbody::-webkit-scrollbar{display:none;width:0;height:0}
+  /* Proof page (new tab): proof on the left, customer + Send test on the right. */
+  #ps-page{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#f7f8fa;font-family:Figtree,system-ui,-apple-system,sans-serif;color:#2c3546}
+  .ps-ph{display:flex;align-items:center;gap:24px;padding:14px 28px;background:#fff;border-bottom:1px solid #e1e5ea;flex:none}
+  .ps-ph .ps-logo{font-size:26px}
+  .ps-pbrand{display:inline-flex;flex-direction:column;align-items:center;gap:1px;flex:none}
+  .ps-pbrand .ps-by{justify-content:center}
+  .ps-pver{font-size:9px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:#656f85}
+  .ps-ptitle{flex:1;min-width:0;padding-left:24px;border-left:1px solid #e1e5ea;font-size:1.6em;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+  .ps-pacts{display:flex;align-items:center;gap:10px;flex:none}
+  .ps-pacts .ps-b{height:36px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;box-sizing:border-box}
+  .ps-b .icon{flex:none}
+  .ps-sharehd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .ps-shareclose{border:0;background:none;padding:2px;margin:-4px -4px 0 0;color:#656f85;cursor:pointer;border-radius:4px;display:inline-flex}
+  .ps-shareclose:hover{background:#f1f3f6;color:#2c3546}
+  .ps-copy{display:inline-flex;align-items:center;gap:5px;transition:background .15s ease,transform .08s ease}
+  .ps-copy:active{transform:scale(.96)}
+  .ps-sharerow .ps-copy.done,.ps-sharerow .ps-copy.done:hover:not(:disabled){background:#047857;border-color:#047857;color:#fff}
+  .ps-share{position:relative}
+  .ps-sharepop{position:absolute;top:calc(100% + 8px);right:0;z-index:5;width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:14px;background:#fff;border:1px solid #e1e5ea;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.15);font-size:13px}
+  .ps-sharepop[hidden]{display:none}
+  .ps-sharet{font-size:15px;font-weight:600;margin-bottom:4px}
+  .ps-sharen{color:#656f85;line-height:1.4;margin-bottom:10px}
+  .ps-sharerow{display:flex;gap:8px}
+  .ps-shareurl{flex:1;min-width:0;height:32px;border:1px solid #c9d0d9;border-radius:4px;padding:0 8px;font:12px/1 ui-monospace,Menlo,monospace;color:#2c3546;background:#f7f8fa}
+  .ps-sharerow .ps-b{height:32px;font-size:13px}
+  .ps-tip.show-tip::after{opacity:1;transform:translateY(0)}
+  .ps-pfor{margin:0 0 4px;font-size:18px;font-weight:600;color:#2c3546}
+  .ps-pfor a{color:#0a2ecc;text-decoration:none}.ps-pfor a:hover{text-decoration:underline}
+  .ps-pmeta .ps-pnote{margin:8px 0 0}
+  .ps-pbody{flex:1;min-height:0;display:flex;gap:24px;padding:24px 28px;overflow:auto;box-sizing:border-box}
+  .ps-pbody > .ps-empty{flex:1;align-self:flex-start;background:#fff}
+  .ps-pleft{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+  .ps-pmeta{background:#fff;border:1px solid #e1e5ea;border-radius:6px;padding:14px 16px}
+  .ps-prow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
+  .ps-ptop{margin-top:0}.ps-ptop .ps-pfor{margin:0}
+  .ps-psize{margin:4px 0 8px}
+  .ps-pframe{background:#fff;border:1px solid #e1e5ea;border-radius:6px;padding:16px;overflow:auto}
+  .ps-pframe iframe{display:block;margin:0 auto;border:0;background:#fff}
+  .ps-pside{flex:0 0 380px;display:flex;flex-direction:column;gap:16px;align-self:flex-start;position:sticky;top:0}
+  .ps-pcard{background:#fff;border:1px solid #e1e5ea;border-radius:6px;padding:14px 16px}
+  .ps-pcust{font-size:16px;font-weight:600;margin-bottom:6px}.ps-pcust a{color:#0a2ecc;text-decoration:none}.ps-pcust a:hover{text-decoration:underline}
+  .ps-pnote{font-size:12px;color:#656f85;line-height:1.45;margin-top:4px}
+  .ps-pside .ps-tpanel{width:auto;box-shadow:none;border:1px solid #e1e5ea;border-radius:6px}
+  .ps-pside .ps-tas{display:none} /* the customer is already named on the left */
+  @media (max-width:960px){.ps-pbody{flex-direction:column}.ps-pside{flex:none;position:static;align-self:stretch}.ps-ph{padding:12px 16px;gap:12px}.ps-pbody{padding:16px}}
+  /* Send test panel, under the popup's icons. */
+  .ps-tback{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(17,24,39,.35)}
+  .ps-tback[hidden]{display:none}
+  .ps-tpanel{width:min(440px,100%);box-sizing:border-box;padding:18px;background:#fff;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-family:Figtree,system-ui,-apple-system,sans-serif;font-size:13px;color:#2c3546}
+  .ps-th{font-size:17px;font-weight:600;margin-bottom:4px}
+  .ps-tas{color:#656f85;margin-bottom:10px;line-height:1.4}
+  .ps-tlbl{display:block;font-size:12px;font-weight:600;margin-bottom:4px}.ps-tlbl span{font-weight:400;color:#656f85}
+  .ps-tchips{display:flex;flex-wrap:wrap;gap:6px;min-height:36px;max-height:120px;overflow:auto;padding:5px;border:1px solid #c9d0d9;border-radius:4px;box-sizing:border-box;cursor:text}
+  .ps-tchips:focus-within{border-color:#0a2ecc;box-shadow:0 0 0 2px #dae1fb}
+  .ps-tchips input{flex:1 1 140px;min-width:120px;border:0;outline:0;font:inherit;padding:3px 2px;color:#2c3546;background:transparent}
+  .ps-tchip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 4px 2px 8px;border:1px solid #b7c3f7;border-radius:4px;background:#eef1fd;color:#0a2ecc;font-size:12px}
+  .ps-tchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ps-tchip button{border:0;background:none;padding:0 2px;color:inherit;font-size:14px;line-height:1;cursor:pointer}
+  .ps-tchip.bad{border-color:#f5b5b5;background:#fee2e2;color:#b91c1c}
+  .ps-tauth{display:flex;align-items:center;gap:6px;margin:10px 0 4px;cursor:pointer}
+  .ps-tnote{font-size:11px;color:#8a93a5}
+  .ps-tstatus{margin-top:8px;font-size:12px;line-height:1.4}.ps-tstatus:empty{display:none}
+  .ps-tstatus.ok{color:#047857}.ps-tstatus.err{color:#b91c1c}.ps-tstatus.warn{color:#92400e}
+  .ps-tstatus .ps-link{font-size:12px;margin-left:2px}
+  .ps-tfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+  .ps-tfoot .ps-b{height:32px;font-size:13px}
+  .ps-tfoot .ps-b:disabled{opacity:.5;cursor:not-allowed}
   .ps-mb iframe{display:block;margin:0 auto;border:0;background:#fff}
   @media (max-width:768px){
     #ps-drawer{width:100vw;padding:16px}
@@ -769,7 +983,14 @@
     .ps-empty{padding:28px 16px}
     #ps-zoom{padding:8px}
   }
-  #ps-toast{position:fixed;left:24px;bottom:24px;background:#0a2ecc;color:#fff;padding:10px 14px;border-radius:6px;z-index:2147483002;font-size:13px}
+  #ps-toast{position:fixed;right:24px;bottom:24px;display:flex;align-items:center;gap:12px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;padding:14px 16px 14px 18px;background:#fff;color:#2c3546;border-left:4px solid #1f8f4e;border-radius:4px;box-shadow:0 4px 16px rgba(44,53,70,.18);z-index:2147483002;font-family:Figtree,system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.4;word-break:break-word;animation:ps-toast-in .2s ease-out}
+  #ps-toast .ps-ticon{display:inline-flex;flex:none;color:#1f8f4e}
+  #ps-toast .ps-tmsg{flex:1;min-width:0}
+  #ps-toast .ps-tx{display:inline-flex;flex:none;border:0;background:none;padding:2px;margin-left:8px;color:#2c3546;cursor:pointer;border-radius:4px}
+  #ps-toast .ps-tx:hover{background:#f1f3f6}
+  #ps-toast.err{border-left-color:#d92d20}#ps-toast.err .ps-ticon{color:#d92d20}
+  #ps-toast.info{border-left-color:#0a2ecc}#ps-toast.info .ps-ticon{color:#0a2ecc}
+  @keyframes ps-toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   `;
 
   function injectCss() {
@@ -780,14 +1001,319 @@
     document.head.appendChild(s);
   }
 
-  function toast(msg) {
+  // IO-style toast (white card, coloured left edge and icon, close button), bottom right.
+  function toast(msg, kind = 'ok') {
     injectCss();
     document.getElementById('ps-toast')?.remove();
     const t = document.createElement('div');
     t.id = 'ps-toast';
-    t.textContent = msg;
+    t.className = kind;
+    t.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+    const icon = kind === 'err' ? 'line-close-circle' : 'filled-check-circle';
+    t.innerHTML = `<span class="ps-ticon">${ioIcon(icon, 22)}</span><span class="ps-tmsg"></span><button type="button" class="ps-tx" aria-label="Close">${ioIcon('line-close-netural', 20)}</button>`;
+    t.querySelector('.ps-tmsg').textContent = msg;
+    t.querySelector('.ps-tx').onclick = () => t.remove();
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 3500);
+    setTimeout(() => t.remove(), 6000);
+  }
+
+  /* ---------------- send test form (popup dialog and proof page) ---------------- */
+
+  // Profile the test is personalized as: the proof's customer, or none (IO's Anonymous) for the test profile
+  // and for listed addresses that have no IO profile.
+  const receiveAsFor = (r) => (r.user.dummy ? '' : r.user.insiderId || r.profileId || '');
+  let testFormSeq = 0;
+  // Builds the "Send a test email" form. getResult() returns the proof being sent; onSent(shownText) runs
+  // after IO accepts the send; onCancel closes the dialog (omitted on the proof page).
+  function createTestForm({ getResult, onSent, onCancel }) {
+    const fid = `ps-tinput-${++testFormSeq}`;
+    const el = document.createElement('div');
+    el.className = 'ps-tpanel';
+    el.innerHTML = `<div class="ps-th">Send a test email</div>
+      <div class="ps-tas"></div>
+      <label class="ps-tlbl" for="${fid}">Email addresses <span>(up to ${TEST_MAX})</span></label>
+      <div class="ps-tchips"><input id="${fid}" class="ps-tinput" type="email" autocomplete="off" placeholder="Type an address and press Enter"></div>
+      <label class="ps-tauth"><input type="checkbox" class="ps-tok"> Authorized to send to the added email addresses</label>
+      <div class="ps-tnote">IO sends the campaign's saved design, as a test message.</div>
+      <div class="ps-tstatus" role="status" aria-live="polite"></div>
+      <div class="ps-tfoot">${onCancel ? '<button type="button" class="ps-b sec ps-tcancel">Cancel</button>' : ''}<button type="button" class="ps-b ps-tsend">Send test email</button></div>`;
+    const q = (sel) => el.querySelector(sel);
+    const tInput = q('.ps-tinput');
+    let recipients = (lastTestRecipients || ioRememberedRecipients()).slice();
+    let sending = false;
+    const tStatus = (msg, kind) => { const st = q('.ps-tstatus'); st.className = 'ps-tstatus' + (kind ? ' ' + kind : ''); st.innerHTML = msg || ''; };
+    function paintAs() {
+      const r = getResult();
+      if (!r) return;
+      q('.ps-tas').innerHTML = receiveAsFor(r)
+        ? `Personalized as <b>${esc(r.user.label)}</b> (this proof's customer).`
+        : `<b>${esc(r.user.label)}</b> has no IO profile, so IO sends it without personalization (Anonymous).`;
+    }
+    function paintSendState() {
+      const bad = recipients.some((em) => !EMAIL_RE.test(em));
+      q('.ps-tsend').disabled = sending || !recipients.length || bad || !q('.ps-tok').checked || !!testSendBlockedReason();
+      const st = q('.ps-tstatus');
+      if (!sending && bad) tStatus('Remove or fix the addresses marked in red.', 'err');
+      else if (st.dataset.fix) tStatus('');
+      st.dataset.fix = bad ? '1' : '';
+    }
+    function paintChips() {
+      q('.ps-tchips').querySelectorAll('.ps-tchip').forEach((c) => c.remove());
+      recipients.forEach((em, i) => {
+        const c = document.createElement('span');
+        c.className = 'ps-tchip' + (EMAIL_RE.test(em) ? '' : ' bad');
+        c.innerHTML = `<span>${esc(em)}</span><button type="button" aria-label="Remove ${esc(em)}">&times;</button>`;
+        c.querySelector('button').onclick = () => { recipients.splice(i, 1); paintChips(); tInput.focus(); };
+        q('.ps-tchips').insertBefore(c, tInput);
+      });
+      tInput.disabled = recipients.length >= TEST_MAX || sending;
+      tInput.placeholder = recipients.length >= TEST_MAX ? `Maximum ${TEST_MAX} addresses` : recipients.length ? '' : 'Type an address and press Enter';
+      paintSendState();
+    }
+    function addFromInput() {
+      const parts = tInput.value.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+      tInput.value = '';
+      parts.forEach((x) => { const em = x.toLowerCase(); if (recipients.length < TEST_MAX && !recipients.includes(em)) recipients.push(em); });
+      paintChips();
+    }
+    // Fresh state each time the form is shown: IO asks for the authorization tick on every send.
+    function reset() {
+      const blocked = testSendBlockedReason();
+      tStatus(blocked ? esc(blocked) : '', blocked ? 'err' : '');
+      q('.ps-tok').checked = false;
+      paintAs();
+      paintChips();
+    }
+    async function doSend(saveFirst) {
+      const blocked = testSendBlockedReason();
+      if (blocked) { tStatus(esc(blocked), 'err'); return; }
+      if (tInput.value.trim()) addFromInput();
+      if (!recipients.length || recipients.some((em) => !EMAIL_RE.test(em)) || !q('.ps-tok').checked) { paintSendState(); return; }
+      if (!saveFirst && designHasUnsavedChanges()) {
+        tStatus('This design has unsaved changes, and IO sends the <b>saved</b> design. Save it first, then send. '
+          + '<button type="button" class="ps-link ps-tsave">Save in IO and send</button>', 'warn');
+        q('.ps-tsave').onclick = () => doSend(true);
+        return;
+      }
+      const r = getResult();
+      sending = true; paintChips();
+      q('.ps-tsend').textContent = 'Sending…';
+      if (q('.ps-tcancel')) q('.ps-tcancel').disabled = true;
+      tStatus(saveFirst ? 'Saving the design in IO…' : ''); // the button already says "Sending…"
+      try {
+        if (saveFirst) await saveDesignInIO();
+        tStatus('');
+        await sendTestEmail(campaignInfo().id, recipients, receiveAsFor(r));
+        lastTestRecipients = recipients.slice();
+        const shown = recipients.length > 3 ? `${recipients.slice(0, 3).join(', ')} and ${recipients.length - 3} more` : recipients.join(', ');
+        sending = false;
+        tStatus('');
+        toast(`Test email sent successfully on ${shown}`, 'ok');
+        if (onSent) onSent(shown);
+      } catch (e) {
+        tStatus(esc(e.message), 'err');
+      } finally {
+        sending = false;
+        q('.ps-tsend').textContent = 'Send test email';
+        if (q('.ps-tcancel')) q('.ps-tcancel').disabled = false;
+        q('.ps-tok').checked = false; // one tick per send, like IO
+        paintChips();
+      }
+    }
+    if (onCancel) q('.ps-tcancel').onclick = () => { if (!sending) onCancel(); };
+    q('.ps-tok').onchange = paintSendState;
+    q('.ps-tsend').onclick = () => doSend(false);
+    tInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ',' || e.key === ';' || (e.key === 'Tab' && tInput.value.trim())) { e.preventDefault(); addFromInput(); }
+      else if (e.key === 'Backspace' && !tInput.value && recipients.length) { recipients.pop(); paintChips(); }
+    });
+    tInput.addEventListener('paste', () => setTimeout(addFromInput, 0));
+    tInput.addEventListener('blur', () => { if (tInput.value.trim()) addFromInput(); });
+    q('.ps-tchips').addEventListener('mousedown', (e) => { if (e.target === q('.ps-tchips')) { e.preventDefault(); tInput.focus(); } });
+    return { el, reset, paintAs, focus: () => tInput.focus(), isSending: () => sending };
+  }
+
+  /* ---------------- proof page (opened in a new tab) ---------------- */
+  // "Open in new tab" opens the campaign's own IO Design address with the proof in the part after '#':
+  //   /email/51/design?variation=102#proofset=1&p=<Profile ID or "test">&l=<masked email>&v=<variation>
+  // Nothing is stored anywhere: the new tab loads the campaign (IO's own login applies), and ProofSet
+  // renders that customer's proof again from the SAVED design, which is exactly what a test email sends.
+  // The '#' part is never sent to any server. Without ProofSet installed the link is the normal Design step.
+  const PAGE_KEY = 'proofset:proof-page';
+  function campaignName() {
+    try { const g = store() && store().getters; return String((g && g['NEWSLETTER_STORE/getNewsletterName']) || '').replace(/\s+/g, ' ').trim(); } catch (e) { return ''; }
+  }
+  function proofPageUrl(r) {
+    if (!r || !r.user) return '';
+    const pid = r.user.dummy ? 'test' : receiveAsFor(r);
+    if (!pid) return ''; // a listed address with no IO profile: fall back to the static view
+    const u = new URL(location.href);
+    const hp = new URLSearchParams();
+    hp.set('proofset', '1');
+    hp.set('p', pid);
+    hp.set('l', r.user.label || '');
+    const g = store() && store().getters;
+    const v = g && g['EMAIL_LOCALIZATION_STORE/getActiveVariationId'];
+    if (v) hp.set('v', String(v));
+    u.hash = hp.toString();
+    return u.toString();
+  }
+  function readPageRequest() {
+    const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    if (h.get('proofset') === '1' && h.get('p')) {
+      // path: the campaign page the link was for; null when opened on another page first (e.g. IO's login).
+      const req = { p: h.get('p'), l: h.get('l') || '', v: h.get('v') || '', path: campaignInfo() ? location.pathname : null, at: Date.now() };
+      // Kept in this tab only, so the request survives IO's login redirect (which can drop the '#' part).
+      try { sessionStorage.setItem(PAGE_KEY, JSON.stringify(req)); } catch (e) { /* ignore */ }
+      return req;
+    }
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(PAGE_KEY) || 'null');
+      if (saved && (saved.path === location.pathname || saved.path === null) && Date.now() - saved.at < 15 * 60 * 1000) return saved;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+  const pageState = { req: null, el: null, started: 0, rendering: false, done: false };
+  function closeProofPage() {
+    pageState.el?.remove();
+    pageState.el = null;
+    pageState.done = true;
+    try { sessionStorage.removeItem(PAGE_KEY); } catch (e) { /* ignore */ }
+    if (/proofset=/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search);
+    unlockPage();
+  }
+  function proofPageShell() {
+    injectCss();
+    const el = document.createElement('div');
+    el.id = 'ps-page';
+    el.innerHTML = `<header class="ps-ph">
+        <div class="ps-pbrand"><h2 class="ps-logo">ProofSet</h2><span class="ps-by">by ${PROOFLY_LOGO}</span><span class="ps-pver">v${VERSION}${IS_PROD ? '' : ' \u00b7 pre-prod'}</span></div>
+        <div class="ps-ptitle"></div>
+        <div class="ps-pacts">
+          <div class="ps-share">
+            <button type="button" class="ps-b sec ps-sharebtn" aria-haspopup="dialog" aria-expanded="false" hidden>${ioIcon('line-test-link', 18)}<span>Share</span></button>
+            <div class="ps-sharepop" role="dialog" aria-label="Share this proof" hidden>
+              <div class="ps-sharehd"><div class="ps-sharet">Share this proof</div><button type="button" class="ps-shareclose" aria-label="Close">${ioIcon('line-close-netural', 18)}</button></div>
+              <div class="ps-sharen">For IO users only: the link opens for people with IO access to this panel and ProofSet installed.</div>
+              <div class="ps-sharerow"><input class="ps-shareurl" readonly aria-label="Proof link"><button type="button" class="ps-b ps-copy">${ioIcon('line-copy', 16)}<span>Copy</span></button></div>
+            </div>
+          </div>
+          <a class="ps-b sec ps-pback" href="${esc(location.pathname + location.search)}" target="_blank" rel="noopener">${ioIcon('line-export', 18)}<span>Visit campaign</span></a>
+        </div>
+      </header>
+      <div class="ps-pbody"><div class="ps-empty ps-busy"><div class="ps-spin"></div><div class="ps-stage">Loading the proof…</div><div class="ps-fun">Waiting for the campaign's saved design to load in IO.</div></div></div>`;
+    // Visit campaign: opens the campaign's Design step in a new tab; this proof page stays as it is.
+    document.body.appendChild(el);
+    lockPage();
+    return el;
+  }
+  function pageError(msg) {
+    if (!pageState.el) return;
+    pageState.el.querySelector('.ps-pbody').innerHTML = `<div class="ps-empty">${esc(msg)}</div>`;
+    pageState.done = true;
+  }
+  // Called from the page watcher on the Design step; waits until the editor has the design.
+  async function maybeShowProofPage() {
+    if (pageState.done || pageState.rendering) return;
+    if (!pageState.req) { pageState.req = readPageRequest(); if (!pageState.req) { pageState.done = true; return; } }
+    if (!pageState.el) { pageState.el = proofPageShell(); pageState.started = Date.now(); }
+    if (!hasTemplate()) {
+      if (Date.now() - pageState.started > 45000) pageError("The campaign's design didn't load, so ProofSet can't show this proof. Reload the page to try again.");
+      else setTimeout(schedule, 1500); // check again even if the page is quiet
+      return;
+    }
+    pageState.rendering = true;
+    try { await renderProofPage(pageState.req); } catch (e) { pageError(e.message); }
+    pageState.rendering = false;
+    pageState.done = true;
+  }
+  // Share: a small popover with the link (rebuilt from the request, so it works after a login redirect too).
+  function setupShare(el, req) {
+    const btn = el.querySelector('.ps-sharebtn');
+    const pop = el.querySelector('.ps-sharepop');
+    const url = new URL(location.origin + location.pathname + location.search);
+    const hp = new URLSearchParams({ proofset: '1', p: req.p, l: req.l || '' });
+    if (req.v) hp.set('v', req.v);
+    url.hash = hp.toString();
+    el.querySelector('.ps-shareurl').value = url.toString();
+    btn.hidden = false;
+    const show = (on) => { pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) el.querySelector('.ps-shareurl').select(); };
+    btn.onclick = () => show(pop.hidden);
+    el.querySelector('.ps-shareclose').onclick = () => { show(false); btn.focus(); };
+    el.addEventListener('mousedown', (e) => { if (!pop.hidden && !e.target.closest('.ps-share')) show(false); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { show(false); btn.focus(); } });
+    window.addEventListener('blur', () => { if (!pop.hidden && document.activeElement && document.activeElement.tagName === 'IFRAME') show(false); }); // click into the email
+    const copyBtn = el.querySelector('.ps-copy');
+    copyBtn.onclick = async () => {
+      const inp = el.querySelector('.ps-shareurl');
+      let ok = false;
+      try { await navigator.clipboard.writeText(inp.value); ok = true; } catch (e) {
+        try { inp.select(); ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      }
+      // Visible click feedback: the button itself turns into "Copied" with a check, then back to "Copy".
+      copyBtn.dataset.tip = ok ? 'Link copied' : 'Press Ctrl / Cmd + C to copy';
+      copyBtn.classList.add('ps-tip', 'tip-r', 'show-tip');
+      if (ok) { copyBtn.classList.add('done'); copyBtn.innerHTML = `${ioIcon('line-check-netural', 16)}<span>Copied</span>`; }
+      clearTimeout(copyBtn._t);
+      copyBtn._t = setTimeout(() => {
+        copyBtn.classList.remove('show-tip', 'done');
+        copyBtn.innerHTML = `${ioIcon('line-copy', 16)}<span>Copy</span>`;
+      }, 1800);
+    };
+  }
+  async function renderProofPage(req) {
+    const el = pageState.el;
+    const user = req.p === 'test' ? TEST_USER : { insiderId: req.p, label: req.l || 'Customer' };
+    const tpl = currentTemplate();
+    const r = await renderForUser(tpl, user);
+    if (r.error) throw new Error(`IO couldn't render this proof: ${r.error}`);
+    const g = store() && store().getters;
+    const activeV = String((g && g['EMAIL_LOCALIZATION_STORE/getActiveVariationId']) || '');
+    const flags = flagsFor(r);
+    const pid = receiveAsFor(r);
+    const cname = campaignName();
+    const title = el.querySelector('.ps-ptitle');
+    title.textContent = cname || `Campaign ${campaignInfo().id}`;
+    title.title = title.textContent;
+    document.title = `Proof for ${user.label} - ${cname || 'ProofSet'}`;
+    setupShare(el, req);
+    el.querySelector('.ps-pbody').innerHTML = `
+      <section class="ps-pleft">
+        <div class="ps-pmeta">
+          <div class="ps-prow ps-ptop"><h3 class="ps-pfor">Proof for ${pid ? `<a href="${profileUrl(pid)}" target="_blank" rel="noopener" title="Open customer profile in IO">${esc(user.label)}</a>` : `<span class="ps-tip" data-tip="Test InsiderOne Profile">${esc(user.label)}</span>`}</h3>
+            <span class="ps-igrp" role="group" aria-label="Preview width"><button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip tip-r" data-w="mobile" data-tip="Mobile view (390 x 844)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button></span></div>
+          <div class="ps-mchips ps-psize"><span>Estimated size: <span class="kb">${kb(r.bytes || 0)} KB</span></span>${flags.map((f) => `<span class="ps-flag ${f.level}">${esc(f.text)}</span>`).join('')}</div>
+          <div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}
+        </div>
+        ${req.v && activeV && req.v !== activeV ? `<div class="ps-warn">This link was made for variation ${esc(req.v)}, but IO opened variation ${esc(activeV)}. The proof below is for variation ${esc(activeV)}.</div>` : ''}
+        <div class="ps-pframe"><div class="ps-mframe">${phoneWrap('<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe>')}</div></div>
+      </section>
+      <aside class="ps-pside"></aside>`;
+    // The email: same safe display as the popup (no scripts, trackers neutralized).
+    const ifr = el.querySelector('iframe');
+    let mode = 'desktop';
+    const builtW = builtWidth(r.html);
+    const natural = { w: builtW, h: 400 };
+    const layout = () => {
+      if (mode === 'mobile') {
+        const top = el.querySelector('.ps-pframe').getBoundingClientRect().top;
+        fitPhone(el.querySelector('.ps-dev'), ifr, window.innerHeight - top - 32 - 24 - 24);
+      } else {
+        unfitPhone(el.querySelector('.ps-dev'));
+        ifr.style.width = natural.w + 'px';
+        ifr.style.height = natural.h + 'px';
+      }
+    };
+    window.addEventListener('resize', () => { if (mode === 'mobile') layout(); });
+    layout();
+    watchSize(ifr, (sz) => { if (mode === 'desktop' && sz.w > natural.w) natural.w = Math.min(sz.w, 1400); natural.h = sz.h; layout(); });
+    ifr.srcdoc = withHiddenScrollbars(prepareForDisplay(r.html).html);
+    const wBtns = [...el.querySelectorAll('[data-w]')];
+    wBtns.forEach((b) => { b.onclick = () => { mode = b.dataset.w; if (mode === 'desktop') natural.w = builtW; el.classList.toggle('is-mobile', mode === 'mobile'); wBtns.forEach((x) => x.classList.toggle('on', x === b)); layout(); }; });
+    // Send test, in the side panel.
+    const form = createTestForm({ getResult: () => r });
+    el.querySelector('.ps-pside').appendChild(form.el);
+    form.reset();
   }
 
   /* ---------------- update notice ---------------- */
@@ -914,7 +1440,7 @@
     const ci = campaignInfo();
     const ctaId = `ps-cta-${CHANNEL}`;
     if (!ci || ci.step !== 'design') { document.getElementById(ctaId)?.remove(); return; }
-    if (document.getElementById(ctaId)) return;
+    if (document.getElementById(ctaId)) { paintCtaState(); return; }
     const anchor = document.getElementById('preview-and-test-message-footer-button')
       || [...document.querySelectorAll('button')].find((b) => /Preview and Test Message/i.test(b.textContent || ''));
     if (!anchor) return;
@@ -936,10 +1462,11 @@
     btn.type = 'button';
     btn.title = "Preview this email for customers in this campaign's audience" + (IS_PROD ? '' : ' (pre-prod build)');
     btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg><span>ProofSet</span>' + (IS_PROD ? '' : '<span class="ps-pre">PRE</span>');
-    btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openDrawer(); });
+    btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (!btn.disabled) openDrawer(); });
     wrap.appendChild(btn);
     slot.parentElement.insertBefore(wrap, slot);
     initUpdateNotice(wrap);
+    paintCtaState();
   }
 
   // While ProofSet is open the page behind it does not scroll; the original overflow is put back on close.
@@ -1437,7 +1964,7 @@
       const list = [...grid.children].filter((c) => c.isConnected && c.offsetParent !== null
         && c._psResult && !c._psResult.error && c._psResult.html);
       let idx = Math.max(0, list.indexOf(startCard));
-      const MOBILE_W = 375;
+      const MOBILE_W = PHONE_W;
       let mode = 'desktop';
       const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1446,17 +1973,17 @@
       z.innerHTML = `<div class="ps-modal" role="dialog" aria-modal="true">
           <div class="ps-mh">
             <div class="ps-mtitle">
-              <h3>Proof for <a class="who" target="_blank" rel="noopener" title="Open customer profile in IO"></a></h3>
+              <div class="ps-mtitlewrap"><div class="ps-mcamp"></div><h3>Proof for <a class="who" target="_blank" rel="noopener" title="Open customer profile in IO"></a></h3></div>
               <button class="ps-mclose ps-tip tip-r" data-tip="Close (Esc)" aria-label="Close">&times;</button>
             </div>
             <div class="ps-mtools">
               <div class="ps-mchips"></div>
               <div class="ps-mright">
                 <span class="ps-igrp" role="group" aria-label="Preview width">
-                  <button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip" data-w="mobile" data-tip="Mobile view (375px)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button>
+                  <button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip" data-w="mobile" data-tip="Mobile view (390 x 844)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button>
                 </span>
-                <span class="ps-tipwrap ps-tip tip-r" data-tip="Send test message (coming soon)"><button type="button" class="ps-ibtn" disabled aria-label="Send test message, coming soon">${ioIcon('line-architect-test-journey')}</button></span>
-                <a class="ps-ibtn ps-mopen ps-tip tip-r" target="_blank" rel="noopener" data-tip="Open in new tab" aria-label="Open in new tab">${ioIcon('line-export')}</a>
+                <span class="ps-tipwrap ps-tip tip-r ps-mtestwrap" data-tip="Send test message"><button type="button" class="ps-ibtn ps-mtest" aria-haspopup="dialog" aria-expanded="false" aria-label="Send test message">${ioIcon('line-architect-test-journey')}</button></span>
+                <a class="ps-ibtn ps-mopen ps-tip tip-r" target="_blank" rel="noopener" data-tip="Open proof page in new tab" aria-label="Open proof page in new tab">${ioIcon('line-export')}</a>
               </div>
             </div>
           </div>
@@ -1469,6 +1996,7 @@
             </div>
           </div>
           <div class="ps-mb"><div class="ps-mslide"></div></div>
+          <div class="ps-tback" hidden></div>
         </div>`;
       const q = (sel) => z.querySelector(sel);
       const slide = q('.ps-mslide');
@@ -1478,8 +2006,14 @@
       let builtW = 600;
       const layout = () => {
         if (!ifr) return;
-        ifr.style.width = (mode === 'mobile' ? MOBILE_W : natural.w) + 'px';
-        ifr.style.height = natural.h + 'px';
+        if (mode === 'mobile') {
+          // The phone fits the popup's email area; the email scrolls inside the phone's screen.
+          fitPhone(slide.querySelector('.ps-dev'), ifr, q('.ps-mb').clientHeight - 40 - 24);
+        } else {
+          unfitPhone(slide.querySelector('.ps-dev'));
+          ifr.style.width = natural.w + 'px';
+          ifr.style.height = natural.h + 'px';
+        }
       };
 
       // Fills the header and the email box for proof idx.
@@ -1501,13 +2035,18 @@
         }
         who.closest('h3').classList.toggle('has-tip', !!r.user.dummy);
         q('.ps-modal').setAttribute('aria-label', `Proof for ${r.user.label}`);
+        const cn = campaignName();
+        q('.ps-mcamp').textContent = cn;
+        q('.ps-mcamp').title = cn;
+        q('.ps-mcamp').hidden = !cn;
         q('.pos').textContent = `${idx + 1} / ${list.length}`;
         q('[data-nav="-1"]').disabled = idx === 0;
         q('[data-nav="1"]').disabled = idx === list.length - 1;
         q('.ps-mchips').innerHTML = `<span class="kb">${kb(r.bytes || 0)} KB</span>${card.querySelector('.ps-ver').innerHTML}${card.querySelector('.ps-flags').innerHTML}`;
-        q('.ps-mopen').href = proofBlobUrl(r.html);
+        q('.ps-mopen').href = proofPageUrl(r) || proofBlobUrl(r.html);
+        paintTestAs();
         subj.innerHTML = `<div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}`;
-        slide.innerHTML = `<div class="ps-mframe"><iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe></div>`;
+        slide.innerHTML = `<div class="ps-mframe">${phoneWrap('<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe>')}</div>`;
         ifr = slide.querySelector('iframe');
         builtW = builtWidth(r.html);
         natural = { w: builtW, h: 400 };
@@ -1519,7 +2058,7 @@
           natural.h = sz.h;
           layout();
         });
-        ifr.srcdoc = prepareForDisplay(r.html).html;
+        ifr.srcdoc = withHiddenScrollbars(prepareForDisplay(r.html).html);
         q('.ps-mb').scrollTop = 0;
       };
 
@@ -1541,7 +2080,10 @@
       const drawerEl = document.getElementById('ps-drawer');
       const close = () => { z.remove(); unlockScroll(drawerEl); document.removeEventListener('keydown', onKey); };
       const onKey = (e) => {
-        if (e.key === 'Escape') close();
+        const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+        if (e.key === 'Escape') { if (!q('.ps-tback').hidden) { e.preventDefault(); if (!sending()) showTestPanel(false); } else close(); }
+        else if (!q('.ps-tback').hidden) return; // the test dialog is on top: no sliding behind it
+        else if (typing) return; // arrows move the caret while typing addresses
         else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
         else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
       };
@@ -1553,11 +2095,34 @@
       wBtns.forEach((b) => {
         b.onclick = () => {
           mode = b.dataset.w;
+          z.classList.toggle('is-mobile', mode === 'mobile');
           if (mode === 'desktop') natural.w = builtW;
           wBtns.forEach((x) => x.classList.toggle('on', x === b));
           layout();
         };
       });
+
+      /* Send test: a dialog over the proof; on success it closes and a toast confirms, the proof stays open. */
+      const tp = q('.ps-tback');
+      const testForm = createTestForm({
+        getResult: () => list[idx]._psResult,
+        onSent: () => showTestPanel(false),
+        onCancel: () => showTestPanel(false),
+      });
+      testForm.el.setAttribute('role', 'dialog');
+      testForm.el.setAttribute('aria-modal', 'true');
+      testForm.el.setAttribute('aria-label', 'Send a test email of this proof');
+      tp.appendChild(testForm.el);
+      function paintTestAs() { if (typeof tp !== 'undefined' && tp && !tp.hidden) testForm.paintAs(); }
+      function showTestPanel(show) {
+        tp.hidden = !show;
+        q('.ps-mtest').setAttribute('aria-expanded', String(show));
+        q('.ps-mtest').classList.toggle('on', show);
+        if (show) { testForm.reset(); setTimeout(testForm.focus, 0); }
+      }
+      const sending = () => testForm.isSending();
+      q('.ps-mtest').onclick = () => showTestPanel(tp.hidden);
+      tp.addEventListener('click', (e) => { if (e.target === tp && !sending()) showTestPanel(false); }); // backdrop: closes only this dialog
 
       document.body.appendChild(z);
       lockScroll(drawerEl); // the proof grid behind the popup stays put
@@ -1588,9 +2153,10 @@
   const tick = () => {
     pending = null;
     lastTick = Date.now();
-    if (document.body.dataset.psLock && !document.getElementById('ps-overlay')) unlockPage(); // drawer removed by the page
+    if (document.body.dataset.psLock && !document.getElementById('ps-overlay') && !document.getElementById('ps-page')) unlockPage(); // drawer removed by the page
     const ci = campaignInfo();
     if (!ci || ci.step === 'launch') { document.getElementById(`ps-cta-${CHANNEL}`)?.remove(); return; }
+    if (ci.step === 'design' && !pageState.done) maybeShowProofPage().catch((e) => pageError(e.message));
     try { injectButton(); } catch (e) { /* ignore */ }
     if (ci.step === 'recipients') captureAudienceOnRecipients().catch(() => {});
   };
@@ -1598,6 +2164,7 @@
     if (pending) return;
     pending = setTimeout(tick, Math.max(0, CFG.tickMs - (Date.now() - lastTick)));
   };
+  if (/proofset=1/.test(location.hash)) readPageRequest();
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
   tick();
 })();

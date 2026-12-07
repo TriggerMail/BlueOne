@@ -1,5 +1,84 @@
 # Changelog
 
+## Production 1.2.0 (= pre-prod 1.2.16): proof page
+
+- **Proof page in a new tab.** "Open in new tab" in the proof popup opens the campaign's IO address with the proof after a '#'. The page shows the campaign name, "Proof for <customer>" (linked to their IO profile), estimated size, subject and preheader, the email (Desktop, or Mobile inside a phone frame), and **Send test email** on the right. Nothing is stored: the tab renders the proof again from the campaign's saved design under the viewer's own IO login.
+- **Share** (copy the link, for IO users with ProofSet) and **Visit campaign** (opens the campaign in a new tab).
+- **Mobile view as a phone:** grey frame at real 390 x 844 proportions (scaled to fit), Dynamic Island, the viewer's real time in the status bar, home indicator; the email scrolls inside the phone with no visible scrollbar.
+- **Campaign name** above "Proof for ..." in the popup.
+- **IO-style toasts** at the bottom right.
+- Fixes: no sliding when switching Desktop / Mobile (IO's global transitions are switched off for ProofSet's elements); the active view button keeps its look on hover; one "Sending…" label while sending.
+
+## Pre-prod 1.2.16
+
+- Proof page: the campaign name in the header is no longer cut off; long names wrap onto a second line.
+- Proof page: "Estimated size" now sits right under "Proof for ...", above the subject line. The Desktop / Mobile switch moved up to the same row as "Proof for ...".
+
+## Pre-prod 1.2.15
+
+- Fix: switching Desktop <-> Mobile slid the email / phone across the screen. IO's own stylesheet gives many elements "transition: .5s" (all properties), which ProofSet's elements inherited. ProofSet's drawer, popup, proof page and toasts now opt out, so the switch happens in place, centred; only ProofSet's own small effects (tooltips, card lift, Copy button) keep their animation.
+- The active Desktop / Mobile button keeps its blue look on hover.
+- The phone's status bar shows the viewer's real local time (e.g. 4:27), updated while the phone is on screen.
+
+## Pre-prod 1.2.14
+
+- Mobile view phone: grey / silver frame instead of near-black.
+- Real phone proportions, as in Chrome's device toolbar (iPhone 12 / 13 / 14: 390 x 844). The email renders 390px wide; when there's less room, the whole phone is scaled down (CSS zoom) instead of being made shorter, so the shape never changes. Tooltip: "Mobile view (390 x 844)".
+
+## Pre-prod 1.2.13
+
+- Send test: while sending, only the button says "Sending…" (the extra "Sending…" line under the form is gone).
+- Mobile view (popup and proof page) is shown inside a modern phone drawn in CSS: rounded bezel with side buttons, Dynamic Island, status bar (9:41, signal, Wi-Fi, battery) and home indicator. The email (375px wide) scrolls inside the phone's screen with no visible scrollbar; the phone is sized to fit the space available. Desktop view is unchanged.
+
+## Pre-prod 1.2.12
+
+- Toasts now look like IO's own: white card at the bottom right, green left edge, green check icon (IO icon set), dark text and a close "x". They close by themselves after 6 seconds.
+- Proof page: removed the "Personalized with this customer's data. Shows the campaign's saved design ..." note.
+- Mobile view (popup and proof page): scrollbars are hidden while scrolling still works.
+
+## Pre-prod 1.2.11
+
+- Proof page header: "by Proofly" and the version are centred under the ProofSet logo; the campaign name is larger (1.6em).
+- Share: IO link icon on the button; an "x" closes the popover; Copy now changes to a green "Copied" with a check (and a "Link copied" tooltip), then back to "Copy".
+- Visit campaign: IO icon, and it opens the campaign in a new tab (the proof page stays open).
+- "Proof for <customer>" on the left links to the customer's IO profile; the separate customer box on the right is gone, so the email isn't repeated. The personalization / saved-design note moved under the subject. The right side now holds only Send test email.
+
+## Pre-prod 1.2.10
+
+- Campaign name (from IO) above "Proof for ..." in the proof popup, and next to the ProofSet logo on the proof page.
+- Proof page: "Proof for <customer>" sits above the subject line; the size reads "Estimated size: X KB".
+- Proof page: "Back to campaign" is now **Visit campaign**, a link to the campaign's Design step (ctrl / cmd-click opens it in a new tab).
+- Proof page: **Share** button (top right) opens a small popover with the link, a note that it opens only for IO users with access to this panel and ProofSet installed, and a **Copy** button that shows "Copied".
+
+## Pre-prod 1.2.9
+
+- "Open in new tab" in the proof popup now opens a full **proof page**: the campaign's own IO Design address with the proof after a '#' (`#proofset=1&p=<Profile ID>&l=<masked email>&v=<variation>`). ProofSet shows the proof on the left (subject, preheader, size, flags, Desktop / Mobile) and, on the right, the customer (linked to their IO profile) and the Send test email form (same as the popup; the toast confirms, the page stays open).
+- Nothing is stored anywhere: the new tab loads the campaign under the viewer's own IO login and renders the proof again from the **saved** design, which is exactly what a test sends. The page says so, and warns if IO opened a different variation than the link was made for.
+- Works for anyone with IO access to the panel and ProofSet installed; the link survives reloads and can be shared with them. Without ProofSet it is just the campaign's Design step. "Back to campaign" closes the page and clears the '#' part.
+- If IO sends a logged-out viewer to its login first, the request is kept in that browser tab for 15 minutes and the page opens once the campaign loads.
+- Test profile links show the proof without personalization; a listed address with no IO profile still opens the static view.
+- The Send test form is now shared by the popup dialog and the proof page.
+
+## Production 1.1.0 (= pre-prod 1.2.8)
+
+- Send test email from the proof popup: recipients (up to 15), IO's authorization tick, personalized as the proof's customer, same request as IO's own Save and Send; success toast, the proof stays open.
+- The ProofSet button is disabled until the Design step has a design.
+
+## Pre-prod 1.2.8
+
+- Fix: the ProofSet button was clickable on a Design step with no design yet. It is now disabled (greyed, with a hover note "Add or build a design for this email first") until the editor has an email to preview, and turns on by itself once a design is added. The check reads the editor's HTML only when it changes.
+
+## Pre-prod 1.2.7
+
+- Send test email from the proof popup. The test icon opens a "Send a test email" dialog over the proof:
+  - Up to 15 addresses as chips (Enter, comma, Tab or paste; invalid ones are marked red), pre-filled with the addresses IO remembers for test messages.
+  - "Authorized to send to the added email addresses" must be ticked for each send, like IO.
+  - The test is personalized as the proof's customer (IO's `receiveAs` = their Profile ID). The test profile and listed addresses with no IO profile are sent as IO's Anonymous, and the dialog says so.
+  - Uses the same request as IO's own "Save and Send": `POST /newsletter/{id}/test-campaign` with the recipients, the active variation and the customer.
+  - IO sends the saved design, so if the editor has unsaved changes ProofSet stops and offers "Save in IO and send" (IO's own save of the Design step; nothing is saved without that click).
+  - On success the dialog closes, the proof popup stays open, and a toast confirms "Test email sent successfully on <addresses>". Errors from IO stay in the dialog.
+  - Esc or a click outside closes only the dialog; the arrow keys don't change proofs while typing. Hidden for IO roles that can't send tests.
+
 ## Production 1.0.0 (first public release, = pre-prod 1.2.6)
 
 First release for everyone. It contains everything validated in pre-prod up to build 1.2.6 (listed below under "Pre-release history"):
