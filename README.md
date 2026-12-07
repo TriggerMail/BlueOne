@@ -2,7 +2,7 @@
 
 **The best of Bluecore, built into Insider One.**
 
-BlueOne is the home for tools built by the Bluecore CAM team to close product gaps during the Bluecore to InsiderOne migration. Each tool brings a proven Bluecore capability into the InsiderOne panel.
+BlueOne is the handshake between Bluecore and InsiderOne, bridging migration gaps with tools built by the people who know Bluecore best. Each tool brings a proven Bluecore capability into the InsiderOne panel.
 
 ## Tools
 
