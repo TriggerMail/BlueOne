@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueOne: Documentation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+</head>
+<body>
+<div class="wrap" style="max-width:960px;margin:0 auto;gap:20px">
+  <div class="crumb"><a href="./">BlueOne docs</a><span>/</span><span id="tool"></span></div>
+  <article class="md" id="doc"><p>Loading...</p></article>
+  <footer><a id="src" href="https://github.com/TriggerMail/BlueOne">View on GitHub</a> · Built by the Bluecore CAM team</footer>
+</div>
+<script>
+(function(){
+  var REPO='https://github.com/TriggerMail/BlueOne/blob/main/';
+  var NAMES={'proofly':'Proofly','proofset':'ProofSet','io-bulk-domain-allowlist':'IO Bulk Domain Allowlist'};
+  var doc=new URLSearchParams(location.search).get('doc')||'';
+  var el=document.getElementById('doc');
+  // only markdown files inside tools/<tool>/ may be shown
+  if(!/^tools\/[a-z0-9-]+\/([a-z0-9-]+\/)*[A-Za-z0-9._-]+\.md$/.test(doc) || doc.indexOf('..')>=0){
+    el.innerHTML='<h1>Document not found</h1><p><a href="./">Back to BlueOne docs</a></p>';return;
+  }
+  var tool=doc.split('/')[1];
+  document.getElementById('tool').textContent=NAMES[tool]||tool;
+  document.getElementById('src').href=REPO+doc;
+  var dir=doc.replace(/[^\/]+$/,'');
+  function resolve(p){var parts=(dir+p).split('/'),out=[];parts.forEach(function(s){if(s==='..')out.pop();else if(s!=='.'&&s!=='')out.push(s);});return out.join('/');}
+  fetch('../'+doc,{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(md){
+    el.innerHTML=DOMPurify.sanitize(marked.parse(md));
+    el.querySelectorAll('a[href]').forEach(function(a){
+      var h=a.getAttribute('href');
+      if(/^(https?:|mailto:|#)/.test(h))return;
+      var hash=h.indexOf('#')>=0?h.slice(h.indexOf('#')):'';var p=h.replace(/#.*$/,'');
+      var r=resolve(p);
+      if(/\.md$/.test(r))a.href='view.html?doc='+r+hash;
+      else if(/\/$/.test(p)||!/\.[a-z0-9]+$/i.test(r))a.href=REPO.replace('/blob/','/tree/')+r;
+      else a.href='../'+r+hash;
+    });
+    el.querySelectorAll('img[src]').forEach(function(i){var s=i.getAttribute('src');if(!/^(https?:|data:)/.test(s))i.src='../'+resolve(s);});
+    el.querySelectorAll('a[href^="http"]').forEach(function(a){a.target='_blank';a.rel='noopener';});
+    var h1=el.querySelector('h1');document.title=(h1?h1.textContent:'Document')+' · BlueOne';
+  }).catch(function(){el.innerHTML='<h1>Could not load this document</h1><p><a href="'+REPO+doc+'">Open it on GitHub</a></p>';});
+})();
+</script>
+</body>
+</html>
