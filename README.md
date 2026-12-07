@@ -16,7 +16,7 @@ Each tool's own README has full install, update and development steps.
 
 ## Documentation
 
-Every tool keeps its documentation in `tools/<tool>/docs/`, its source of truth. [`docs/`](docs) brings them together in one place ([web version](https://triggermail.github.io/BlueOne/docs/)).
+Tool overview pages live in `tools/<tool>/docs/`. The [docs page](https://triggermail.github.io/BlueOne/docs/) brings them together in one place.
 
 ## How the repo is organized
 
