@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install IO Bulk Domain Allowlist</title>
+<meta name="description" content="Install IO Bulk Domain Allowlist: bulk-add domains to the InsiderOne Domain Allowlist.">
+<style>
+  :root { --bg:#f6f5f9; --card:#fff; --ink:#16172b; --muted:#5c5f7d; --line:#e3e2ec; --accent:#e4502f; --accent-ink:#fff; --blue:#0a2ecc; --amber:#b54708; --soft:#fdeee9; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d0f1e; --card:#161a31; --ink:#eef0fb; --muted:#a0a6c8; --line:#272b49; --soft:#3a1f1b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; padding:40px 16px 64px; }
+  main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  .eyebrow { font-size:12px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
+  h1 { font-size: clamp(34px, 6vw, 48px); line-height:1.05; margin: 6px 0 10px; letter-spacing:-.02em; }
+  h2 { font-size: 20px; margin: 0 0 12px; }
+  p { margin: 0; }
+  .lede { color: var(--muted); font-size: 18px; max-width: 60ch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .install { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .opt { display:flex; flex-direction:column; gap:10px; }
+  .opt .ver { font: 500 13px ui-monospace, Menlo, monospace; color: var(--muted); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding: 12px 18px; border-radius: 10px; font-weight: 600; text-decoration: none; color: #fff; }
+  .btn.prod { background: var(--blue); }
+  .btn.pre { background: var(--amber); }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  ol { margin: 0; padding-left: 22px; display:flex; flex-direction:column; gap:10px; }
+  li::marker { color: var(--accent); font-weight: 700; }
+  code { font: 500 14px ui-monospace, Menlo, monospace; background: var(--soft); padding: 1px 6px; border-radius: 5px; }
+  .note { font-size: 14px; color: var(--muted); }
+  details { border-top: 1px solid var(--line); padding: 12px 0; }
+  details:first-of-type { border-top: 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin-top: 8px; }
+  footer { font-size: 13px; color: var(--muted); }
+  a { color: var(--blue); }
+  @media (prefers-color-scheme: dark) { a { color: #8d9bff; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">BlueOne · IO Bulk Domain Allowlist</div>
+    <h1>Install IO Bulk Domain Allowlist</h1>
+    <p class="lede">Add hundreds of domains to the InsiderOne Domain Allowlist at once, and see which template domains are not allowlisted right in the HTML editor.</p>
+  </header>
+
+  <section class="card">
+    <h2>1. Choose how to install</h2>
+    <div class="install">
+      <div class="opt">
+        <a class="btn prod" href="https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js">Install userscript</a>
+        <span class="ver" id="verUs">Latest release</span>
+        <p class="note">Recommended. Needs <a href="https://www.tampermonkey.net/" rel="noopener">Tampermonkey</a> (in Chrome, turn on <b>Allow User Scripts</b> for it). Updates automatically.</p>
+      </div>
+      <div class="opt">
+        <a class="btn pre" href="../dist/io-domain-allowlist-tools-extension.zip" download>Download Chrome extension</a>
+        <span class="ver" id="verExt">Latest release</span>
+        <p class="note">No Tampermonkey needed. Unzip it, open <code>chrome://extensions</code>, turn on <b>Developer mode</b>, click <b>Load unpacked</b> and pick the unzipped folder.</p>
+      </div>
+    </div>
+    <p class="note" style="margin-top:14px">Use one or the other, not both. Reload the InsiderOne page after installing or updating.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Use it</h2>
+    <ol>
+      <li><b>Bulk Add:</b> in InsiderOne go to <b>Settings &gt; Security &gt; Domain Allowlist</b> and click <b>Bulk Add</b>, next to "+ Add Domains".</li>
+      <li>Paste any list: commas, new lines, Slack or Markdown links, bullets or full URLs. The tool cleans it, removes duplicates, flags likely typos and skips domains already in the allowlist.</li>
+      <li>It opens IO's Add Domains drawer with the domains already filled in. Review them and click <b>Add</b>.</li>
+      <li><b>Allowlist check:</b> in the HTML editor, a pill above Save shows how many template domains are not allowlisted. Open it to see each one, then <b>Add missing to allowlist</b>.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>No install option</h2>
+    <p>The <a href="../web-tool/index.html">web tool</a> turns a pasted list into links that open IO's Add Domains drawer with every domain filled in. It does not skip domains that are already allowlisted.</p>
+  </section>
+
+  <section class="card">
+    <h2>Questions</h2>
+    <details><summary>How do updates work?</summary><p>The userscript updates automatically through Tampermonkey. For the Chrome extension, download the new zip from this page and click the reload icon on the extension card in <code>chrome://extensions</code>.</p></details>
+    <details><summary>IO says a domain already exists.</summary><p>IO rejects a whole batch if any domain is already allowlisted. Bulk Add skips those for you; the web tool does not, so remove them before clicking Add.</p></details>
+    <details><summary>Is it safe?</summary><p>It only fills in IO's own Add Domains drawer. Nothing is saved until you click <b>Add</b>, and no data leaves InsiderOne.</p></details>
+  </section>
+
+  <footer>IO Bulk Domain Allowlist is part of <a href="../../../docs/">BlueOne</a>, built by the Bluecore CAM team for the InsiderOne migration.</footer>
+</main>
+<script>
+  fetch("../extension/manifest.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+    if (!m || !m.version) return;
+    document.getElementById("verUs").textContent = "Version " + m.version;
+    document.getElementById("verExt").textContent = "Version " + m.version;
+  }).catch(function () {});
+</script>
+</body>
+</html>

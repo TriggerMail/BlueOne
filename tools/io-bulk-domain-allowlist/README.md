@@ -29,6 +29,8 @@ Chrome extension and Tampermonkey userscript for the InsiderOne (IO) panel.
 - Add Domains drawer chip input: `input.new-tag`, counter text `N/1000`.
 
 ## Install
+
+**Install page:** <https://triggermail.github.io/BlueOne/tools/io-bulk-domain-allowlist/installation/>
 - **Chrome extension:** unzip `dist/io-domain-allowlist-tools-extension.zip` (or use the `extension/` folder directly), open `chrome://extensions`, enable Developer mode, **Load unpacked**, pick the folder.
 - **Userscript:** with Tampermonkey installed, open the install link <https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js> and click **Install**. The script declares `@updateURL`, so Tampermonkey picks up new versions pushed to `main`.
 

@@ -10,6 +10,8 @@ Current stable version: **1.0.0** (first public release).
 
 ## Install
 
+**Install page:** <https://triggermail.github.io/BlueOne/tools/proofset/installation/>
+
 1. Install [Tampermonkey](https://www.tampermonkey.net/) in Chrome.
 2. Open the install link: <https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js> and click **Install** in the Tampermonkey tab that opens.
 3. Open any IO panel (`https://<panel>.inone.useinsider.com`).

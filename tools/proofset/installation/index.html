@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install ProofSet</title>
+<meta name="description" content="Install ProofSet: see one InsiderOne email the way many of your customers will receive it.">
+<style>
+  :root { --bg:#f6f5f9; --card:#fff; --ink:#16172b; --muted:#5c5f7d; --line:#e3e2ec; --accent:#e4502f; --accent-ink:#fff; --blue:#0a2ecc; --amber:#b54708; --soft:#fdeee9; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d0f1e; --card:#161a31; --ink:#eef0fb; --muted:#a0a6c8; --line:#272b49; --soft:#3a1f1b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; padding:40px 16px 64px; }
+  main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  .eyebrow { font-size:12px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
+  h1 { font-size: clamp(34px, 6vw, 48px); line-height:1.05; margin: 6px 0 10px; letter-spacing:-.02em; }
+  h2 { font-size: 20px; margin: 0 0 12px; }
+  p { margin: 0; }
+  .lede { color: var(--muted); font-size: 18px; max-width: 60ch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .install { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .opt { display:flex; flex-direction:column; gap:10px; }
+  .opt .ver { font: 500 13px ui-monospace, Menlo, monospace; color: var(--muted); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding: 12px 18px; border-radius: 10px; font-weight: 600; text-decoration: none; color: #fff; }
+  .btn.prod { background: var(--blue); }
+  .btn.pre { background: var(--amber); }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  ol { margin: 0; padding-left: 22px; display:flex; flex-direction:column; gap:10px; }
+  li::marker { color: var(--accent); font-weight: 700; }
+  code { font: 500 14px ui-monospace, Menlo, monospace; background: var(--soft); padding: 1px 6px; border-radius: 5px; }
+  .note { font-size: 14px; color: var(--muted); }
+  details { border-top: 1px solid var(--line); padding: 12px 0; }
+  details:first-of-type { border-top: 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin-top: 8px; }
+  footer { font-size: 13px; color: var(--muted); }
+  a { color: var(--blue); }
+  @media (prefers-color-scheme: dark) { a { color: #8d9bff; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">BlueOne · ProofSet</div>
+    <h1>Install ProofSet</h1>
+    <p class="lede">See one email the way many of your customers will receive it. ProofSet renders personalized proofs for a sample of customers in any segment, side by side, inside the InsiderOne email editor.</p>
+  </header>
+
+  <section class="card">
+    <h2>1. Get Tampermonkey</h2>
+    <p>ProofSet runs as a Tampermonkey userscript. Install the Tampermonkey extension for your browser from <a href="https://www.tampermonkey.net/" rel="noopener">tampermonkey.net</a>. In Chrome, also turn on <b>Allow User Scripts</b> for Tampermonkey (Extensions &gt; Tampermonkey &gt; Details).</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Install ProofSet</h2>
+    <div class="install">
+      <div class="opt">
+        <a class="btn prod" href="https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js">Install ProofSet</a>
+        <span class="ver" id="verProd">Latest stable release</span>
+        <p class="note">For everyone. "ProofSet" button in the email editor footer.</p>
+      </div>
+      <div class="opt">
+        <a class="btn pre" href="https://raw.githubusercontent.com/TriggerMail/BlueOne/proofset-preprod/tools/proofset/ProofSet.preprod.user.js">Install ProofSet (pre-prod)</a>
+        <span class="ver" id="verPre">Testing channel</span>
+        <p class="note">Only if you were asked to test new changes. Dashed button with a PRE badge.</p>
+      </div>
+    </div>
+    <p class="note" style="margin-top:14px">Tampermonkey opens an install page: click <b>Install</b> (or <b>Reinstall</b> / <b>Update</b> if you already have ProofSet). Production and pre-prod install side by side and never replace each other.</p>
+  </section>
+
+  <section class="card">
+    <h2>3. Use it</h2>
+    <ol>
+      <li>Open an email campaign in InsiderOne and go to its <b>Design</b> step.</li>
+      <li>Click <b>ProofSet</b> in the footer, next to "Preview and Test Message".</li>
+      <li>ProofSet shows the email for a sample of customers in the campaign's audience, 8 at a time. Use <b>Change audience</b> to preview another segment, <b>Load more proofs</b> for the next batch, and <b>Refresh Proofs</b> for a new sample.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Questions</h2>
+    <details><summary>How do updates work?</summary><p>Automatically. Tampermonkey checks for a newer version on its regular update check, and the ProofSet button shows an "Update" badge when one is out. To update right away: Tampermonkey &gt; ProofSet &gt; Check for updates.</p></details>
+    <details><summary>I installed ProofSet from an older link.</summary><p>Reinstall once from this page so your copy gets updates from BlueOne, then remove the old copy in the Tampermonkey dashboard.</p></details>
+    <details><summary>Is it safe?</summary><p>ProofSet uses InsiderOne's own preview with your logged-in session. It holds no keys or passwords, sends nothing outside InsiderOne, and only keeps masked customer emails for your current browser session.</p></details>
+  </section>
+
+  <footer>ProofSet is part of <a href="../../../docs/">BlueOne</a>, built by the Bluecore CAM team for the InsiderOne migration. <a href="../docs/overview.html">Read the ProofSet overview</a>.</footer>
+</main>
+<script>
+  fetch("../versions.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+    if (!v) return;
+    if (v.prod) document.getElementById("verProd").textContent = "Version " + v.prod;
+    if (v.preprod) document.getElementById("verPre").textContent = "Version " + v.preprod + " (testing)";
+  }).catch(function () {});
+</script>
+</body>
+</html>
