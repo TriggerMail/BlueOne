@@ -14,6 +14,10 @@ BlueOne is the home for tools built by the Bluecore CAM team to close product ga
 
 Each tool's own README has full install, update and development steps.
 
+## Documentation
+
+Every tool keeps its documentation in `tools/<tool>/docs/`, its source of truth. [`docs/`](docs) brings them together in one place ([web version](https://triggermail.github.io/BlueOne/docs/)).
+
 ## How the repo is organized
 
 BlueOne keeps the tools together for easy management, but every tool is independent:

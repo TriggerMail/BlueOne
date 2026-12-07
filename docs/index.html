@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueOne Documentation</title>
+<style>
+  :root { --ink:#14213d; --muted:#5b6478; --line:#e3e7ef; --bg:#f6f8fb; --card:#fff; --accent:#1f4fd1; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; }
+  header { background:var(--ink); color:#fff; padding:48px 24px 40px; }
+  header .wrap, main { max-width:980px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:34px; letter-spacing:-.5px; }
+  header p { margin:0; color:#c9d3ea; font-size:17px; }
+  main { padding:32px 24px 64px; }
+  .intro { color:var(--muted); margin:0 0 28px; }
+  .tool { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:24px; margin-bottom:20px; }
+  .tool h2 { margin:0 0 4px; font-size:22px; }
+  .tool .what { margin:0 0 16px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+  .group h3 { margin:0 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); }
+  .group ul { margin:0; padding-left:18px; }
+  .group li { margin:3px 0; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .install { display:inline-block; margin:0 0 16px; padding:6px 12px; border-radius:8px; background:#eaf0ff; font-weight:600; font-size:14px; }
+  footer { color:var(--muted); font-size:14px; border-top:1px solid var(--line); padding-top:16px; margin-top:28px; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>BlueOne Documentation</h1>
+  <p>The best of Bluecore, built into Insider One.</p>
+</div></header>
+<main>
+  <p class="intro">Every BlueOne tool in one place. Each tool keeps its own documentation in its <code>docs</code> folder; this page brings them together.</p>
+
+  <section class="tool">
+    <h2>Proofly</h2>
+    <p class="what">Shows an InsiderOne email rendered across real email clients, inside the IO email design screen.</p>
+    <a class="install" href="../tools/proofly/installation/">Install Proofly</a>
+    <div class="grid">
+      <div class="group"><h3>Overview and how-to</h3><ul>
+        <li><a href="../tools/proofly/docs/overview.html">Overview</a></li>
+        <li><a href="https://github.com/TriggerMail/BlueOne/blob/main/tools/proofly/docs/one-pager-and-install-guide.md">One-pager and install guide</a></li>
+        <li><a href="https://github.com/TriggerMail/BlueOne/blob/main/tools/proofly/docs/how-to-install.md">How to install</a></li>
+        <li><a href="https://github.com/TriggerMail/BlueOne/blob/main/tools/proofly/docs/proofly-vs-io-inbox-preview.md">Proofly vs IO Inbox Preview</a></li>
+        <li><a href="https://github.com/TriggerMail/BlueOne/blob/main/tools/proofly/docs/cost-breakdown.md">Cost breakdown</a></li>
+      </ul></div>
+      <div class="group"><h3>Technical</h3><ul>
+        <li><a href="../tools/proofly/docs/technical-documentation.html">Technical documentation</a></li>
+        <li><a href="https://github.com/TriggerMail/BlueOne/blob/main/tools/proofly/docs/technical-documentation-v1.4.md">Technical documentation (v1.4 doc)</a></li>
+        <li><a href="https://github.com/TriggerMail/BlueOne/blob/main/tools/proofly/docs/version-history.md">Version history</a></li>
+        <li><a href="https://github.com/TriggerMail/BlueOne/blob/main/tools/proofly/docs/security-review.md">Security review</a></li>
+        <li><a href="https://github.com/TriggerMail/BlueOne/blob/main/tools/proofly/docs/build-plan.md">Build plan</a></li>
+      </ul></div>
+      <div class="group"><h3>Demos</h3><ul>
+        <li><a href="../tools/proofly/docs/demos/proofly-demo.html">Proofly demo</a></li>
+        <li><a href="../tools/proofly/docs/demos/proofly-v1.4-demo.html">Proofly v1.4 demo</a></li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section class="tool">
+    <h2>ProofSet</h2>
+    <p class="what">A Bluecore-style proof set in the IO email editor: previews the email for a sample of customers in a segment.</p>
+    <a class="install" href="https://github.com/TriggerMail/BlueOne/tree/main/tools/proofset#readme">Install ProofSet</a>
+    <div class="grid">
+      <div class="group"><h3>Docs</h3><ul>
+        <li><a href="../tools/proofset/docs/overview.html">Overview</a></li>
+        <li><a href="https://github.com/TriggerMail/BlueOne/blob/main/tools/proofset/docs/shareable-links-plan.md">Shareable proof set links (plan)</a></li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section class="tool">
+    <h2>IO Bulk Domain Allowlist</h2>
+    <p class="what">Bulk-adds domains to the IO Domain Allowlist and flags template domains that are not allowlisted.</p>
+    <a class="install" href="https://github.com/TriggerMail/BlueOne/tree/main/tools/io-bulk-domain-allowlist#install">Install IO Bulk Domain Allowlist</a>
+    <div class="grid">
+      <div class="group"><h3>Docs</h3><ul>
+        <li><a href="https://github.com/TriggerMail/BlueOne/tree/main/tools/io-bulk-domain-allowlist#readme">Tool README</a></li>
+        <li><a href="../tools/io-bulk-domain-allowlist/web-tool/index.html">Web tool</a></li>
+      </ul></div>
+    </div>
+  </section>
+
+  <footer>Built by the Bluecore CAM team. Source: <a href="https://github.com/TriggerMail/BlueOne">TriggerMail/BlueOne</a>.</footer>
+</main>
+</body>
+</html>
