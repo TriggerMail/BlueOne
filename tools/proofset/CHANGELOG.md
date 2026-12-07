@@ -1,5 +1,30 @@
 # Changelog
 
+## Pre-prod 1.2.20
+
+- Fix: proofs failed to finish with "proofsWord is not defined" (a helper removed by mistake in 1.2.19).
+
+## Pre-prod 1.2.19
+
+- Design filter: up to 8 designs, one chip per design. More than 8: chips for designs shared by 2+ proofs and one chip listing the rest by letter ("C D F +6 · 1 proof each"). More than 5 shared designs: a single "Design" dropdown instead of chips. When no design is shared, the chips and the All proofs / Group by design switch are hidden and the header says "every proof is different".
+- Removed the "Only 1 proof" and "differs from A in ..." notes under the badge; only "N link variants (tracking codes differ)" remains, for designs that look the same but whose link or image URLs differ.
+
+## Pre-prod 1.2.18
+
+- Audience size in the top line: "Here's a sample of what your **~1.2M** customers in <segment> will receive." Static segments show the exact count; dynamic segments show IO's estimated audience with "~" (full figure on hover). The number appears once IO answers; without one the line reads as before. The footer is shortened to "Showing 16 of ~1.2M".
+- Design badge on each card says it once: the letter in its circle plus the count ("(A) 5 proofs"), with the full meaning on hover. Designs with a single proof use a quieter grey badge so shared designs stand out. Group by design headings keep "Design A · 5 proofs".
+- Design filter: chips only for designs shared by 2+ proofs, plus one chip for the rest; a dropdown past 5 shared designs; hidden when no design is shared ("every proof is different").
+- Estimated Template Size shows the average only again (the smallest-to-largest range is gone).
+
+## Pre-prod 1.2.17: designs you can tell apart
+
+- **Design badges replace "Unique" / "Shared by N".** Each distinct email in the sample gets a letter and colour: "Design A · 3 proofs". A is the design with the most proofs; letters stay put when more proofs are loaded. Hovering a card outlines every proof with the same design and dims the rest.
+- **What makes a design different**, under the badge: "Only 1 proof", "2 link variants (tracking codes differ)" when proofs look the same but their link or image URLs differ, and "differs from A in text / images / links" against the most common design.
+- **Header:** "N proofs · M designs" next to the size; Estimated Template Size also shows the smallest and largest proof (average; X to Y KB).
+- **Design chips** (All, A x3, B x2, ...) under the header filter the grid to one design.
+- **All proofs | Group by design** replaces "Unique first | Similar together". All proofs is the default. Group by design shows one section per design (most proofs first), extra proofs stacked behind a "+N more" tile. Fix: clicking the option that's already active no longer flips to the other one.
+- **Audience size** under the proofs: "Showing 8 of N customers in this audience". Static segments use IO's segment count; dynamic segments use IO's own Estimated Audience (the figure on the segment page), marked as an estimate.
+
 ## Production 1.2.0 (= pre-prod 1.2.16): proof page
 
 - **Proof page in a new tab.** "Open in new tab" in the proof popup opens the campaign's IO address with the proof after a '#'. The page shows the campaign name, "Proof for <customer>" (linked to their IO profile), estimated size, subject and preheader, the email (Desktop, or Mobile inside a phone frame), and **Send test email** on the right. Nothing is stored: the tab renders the proof again from the campaign's saved design under the viewer's own IO login.
