@@ -22,7 +22,7 @@ Each tool's own README has full install, update and development steps.
 |---|---|---|
 | `proofly-staging` | Proofly | Development |
 | `proofly-preprod` | Proofly | Pre-prod install (built to GitHub Pages every 15 minutes) |
-| `proofly-eoa` | Proofly | Experiment: IO's native Spam Test (Email on Acid). Kept separate, never merged unless decided |
+| `proofly-eoa` | Proofly | Experiment: IO's native Spam Test (Email on Acid). Kept separate, never merged unless decided. Built to GitHub Pages as a loader + hash-pinned bundle: [install](https://triggermail.github.io/BlueOne/tools/proofly/installation/proofly-eoa.user.js) |
 | `proofset-staging` | ProofSet | Development |
 | `proofset-preprod` | ProofSet | Pre-prod install (raw userscript from this branch) |
 | `io-bulk-domain-allowlist-staging` | IO Bulk Domain Allowlist | Development; merge to `main` to release |

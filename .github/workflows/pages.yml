@@ -2,7 +2,7 @@
 #
 # The site is this repo's main branch as-is, plus the Proofly install files, built from
 # tools/proofly/proofly.user.js in this repo (prod from branch main, pre-prod from branch
-# proofly-preprod). Runs on every push to main, every 15 minutes (so a push to
+# proofly-preprod, EOA loader + bundle from branch proofly-eoa). Runs on every push to main, every 15 minutes (so a push to
 # proofly-preprod reaches the site by itself), and on demand (Actions > Pages > Run workflow).
 #
 # One-time setup (repo admin):
@@ -53,12 +53,25 @@ jobs:
           ERRORS_FILE: ${{ runner.temp }}/proofly-build-errors.txt
         run: node tools/proofly/installation/build.mjs _site/tools/proofly/installation
 
+      # Proofly (EOA), branch proofly-eoa: a small loader userscript plus a minified bundle that
+      # Tampermonkey loads with @require and checks by SHA-256. A failure here never blocks prod
+      # or pre-prod: the copy already published is kept and the run is flagged.
+      - name: Build Proofly (EOA) install files
+        continue-on-error: true   # never blocks the prod / pre-prod publish
+        env:
+          ERRORS_FILE: ${{ runner.temp }}/proofly-build-errors.txt
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/terser" terser@5
+          ln -sfn "$RUNNER_TEMP/terser/node_modules" node_modules
+          node tools/proofly/installation/build-eoa.mjs _site/tools/proofly/installation
+          rm -f node_modules
+
       - name: Anything new?
         id: diff
         run: |
           base="https://triggermail.github.io/BlueOne/tools/proofly/installation"
           changed=no
-          for f in proofly.user.js proofly-preprod.user.js; do
+          for f in proofly.user.js proofly-preprod.user.js proofly-eoa.user.js; do
             [ -f "_site/tools/proofly/installation/$f" ] || continue
             live="$(curl -fsSL "$base/$f" | sha256sum | cut -d' ' -f1 || true)"
             new="$(sha256sum "_site/tools/proofly/installation/$f" | cut -d' ' -f1)"
