@@ -6,29 +6,42 @@ Bluecore shows proofs of a campaign for several customers from its audience on t
 
 ProofSet is a separate project from Proofly (email client rendering). The two may be combined later.
 
-Current stable version: **1.3.0** (= pre-prod 1.2.31). Pre-prod: 1.2.31.
+Current stable version: **1.3.1** (= pre-prod 1.2.32). Pre-prod: 1.2.32.
 
 ## Install
 
 **Install page:** <https://triggermail.github.io/BlueOne/tools/proofset/installation/>
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) in Chrome.
-2. Open the install link: <https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js> and click **Install** in the Tampermonkey tab that opens.
+2. Open the install link: <https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js> and click **Install** in the Tampermonkey tab that opens.
 3. Open any IO panel (`https://<panel>.inone.useinsider.com`).
 
-Updates: the script declares `@updateURL`, so Tampermonkey picks up new versions pushed to `main` on its regular update check (or via Tampermonkey > Utilities > Check for userscript updates).
+Updates: the script declares `@updateURL`, so Tampermonkey picks up new versions published from `main` on its regular update check (or via Tampermonkey > Utilities > Check for userscript updates).
+
+### How it is published
+
+ProofSet installs like Proofly (EOA): a small **loader** userscript on the BlueOne GitHub Pages site whose `@require` pulls in the code as a **minified bundle pinned by SHA-256** (Tampermonkey refuses to run it if the file differs). The Pages workflow (`.github/workflows/pages.yml`) builds both channels with `installation/build-loader.mjs`:
+
+| Channel | Built from | Files on `https://triggermail.github.io/BlueOne/tools/proofset/installation/` |
+|---|---|---|
+| Production | `main`: `tools/proofset/ProofSet.user.js` | `proofset.user.js` (loader), `proofset.meta.js`, `proofset.<version>.<hash>.min.js` |
+| Pre-prod | `proofset-preprod`: `tools/proofset/ProofSet.preprod.user.js` | `proofset-preprod.user.js`, `proofset-preprod.meta.js`, `proofset-preprod.<version>.<hash>.min.js` |
+
+The loader keeps ProofSet's `@name` and `@namespace`, so it updates an existing install in place. Tampermonkey downloads a new bundle only when `@version` goes up, so every release bumps it. If a channel fails to build, the copy already on the site stays and the run is flagged; it never blocks Proofly's build. Test a build locally with `node installation/build-loader.mjs <out-dir> --from-dir .` (needs `npm install --no-save terser@5`).
+
+**Moving from the old raw GitHub links.** Earlier installs came from `raw.githubusercontent.com` (BlueOne `main` / `proofset-preprod`, and before that `adityanmol/ProofSet`). Those files now carry the Pages install and update URLs with a higher version, so Tampermonkey's next update moves each install over; from the next release on it gets the loader. To switch right away, open the install link and choose **Update** / **Reinstall**.
 
 ### Updates inside IO
 
-When a newer version is published, the ProofSet button shows an **Update vX.Y.Z** badge. Click it, choose **Update** (Tampermonkey opens; confirm there), come back and choose **Refresh page**. The check asks GitHub (1 KB) at most once every 30 minutes, and again when you return to the IO tab; it never calls IO. To check right away, open ProofSet and click the version next to the ProofSet title.
+When a newer version is published, the ProofSet button shows an **Update vX.Y.Z** badge. Click it, choose **Update** (Tampermonkey opens; confirm there), come back and choose **Refresh page**. The check asks the BlueOne Pages site (1 KB) at most once every 30 minutes, and again when you return to the IO tab; it never calls IO. To check right away, open ProofSet and click the version next to the ProofSet title.
 
-To release: bump `@version` and `const VERSION` together in `ProofSet.user.js` (build.js checks they match), run `node build.js`, commit and push.
+To release: bump `@version` and `const VERSION` together in `ProofSet.user.js` (build.js checks they match), run `node build.js`, commit and push; the Pages workflow publishes the loader and bundle.
 
 ### Pre-prod build
 
-Install link: <https://raw.githubusercontent.com/TriggerMail/BlueOne/proofset-preprod/tools/proofset/ProofSet.preprod.user.js>
+Install link: <https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset-preprod.user.js>
 
-- Installs **alongside** production: its own name ("ProofSet (pre-prod)"), its own namespace and its own update URL (the `proofset-preprod` branch), so it never replaces or downgrades the production install.
+- Installs **alongside** production: its own name ("ProofSet (pre-prod)"), its own namespace and its own install / update URLs (`proofset-preprod.*` on the Pages site, built from the `proofset-preprod` branch), so it never replaces or downgrades the production install.
 - The footer button has a dashed border and a **PRE** badge; the drawer shows "pre-prod" next to the version.
 - Both builds share saved audiences and the session's picked customers.
 
@@ -58,7 +71,6 @@ node build.js          # regenerate ProofSet.preprod.user.js
 node build.js --check  # fails if it is out of date (run before committing)
 ```
 
-If the repository is private, the raw link only works for people with access; install by pasting the script into a new Tampermonkey script instead.
 
 ## Use
 

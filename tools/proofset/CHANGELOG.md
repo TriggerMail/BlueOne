@@ -1,5 +1,12 @@
 # Changelog
 
+## Production 1.3.1 / pre-prod 1.2.32: installs from the BlueOne Pages site
+
+- ProofSet now installs like Proofly (EOA): a small loader userscript on `https://triggermail.github.io/BlueOne/tools/proofset/installation/` (`proofset.user.js`, pre-prod `proofset-preprod.user.js`) that loads the code as a minified bundle pinned by SHA-256. Built and published by the Pages workflow from `main` (production) and `proofset-preprod` (pre-prod).
+- The in-app update check and the **Update** badge use the Pages install files instead of raw GitHub links.
+- Installs from the old raw GitHub links move over on their next update (those files now point to the Pages site).
+- No change to what ProofSet does or how it looks.
+
 ## Production 1.3.0 (= pre-prod 1.2.31): designs at a glance
 
 - **Design badges:** every distinct email in the sample gets a letter and colour ("(A) 5 proofs"). Two proofs are the same design when the customer sees the same text and images; link destinations, tracking codes and email addresses are ignored. A is the design with the most proofs.
