@@ -16,6 +16,9 @@ function run({ channel = "prod", base = PROD, token = "ghp_test", plan, steps, t
       Object.assign(process.env, { MAILGUN_API_KEY: "k", SIGNING_SECRET: "s".repeat(40), MAILGUN_INBOX: "a@previews.mailgun.net",
         PUBLIC_BASE_URL: ${JSON.stringify(base)}, PROOFLY_CHANNEL: ${JSON.stringify(channel)}, GITHUB_TOKEN: ${JSON.stringify(token)},
         GITHUB_API: "http://127.0.0.1:" + gh.address().port, SCRIPT_CACHE_SEC: ${JSON.stringify(String(ttl))} });
+      // Hermetic: ignore any ambient GITHUB_* (e.g. a CI runner's GITHUB_REF) so the
+      // spawned server uses its channel default branch, not refs/pull/.../merge.
+      for (const k of ["GITHUB_REF","GITHUB_REPO","GITHUB_SCRIPT_PATH"]) delete process.env[k];
       const { app } = require(${JSON.stringify(server)}); const s = app.listen(0, async () => {
         const p = s.address().port; const out = [];
         for (const st of ${JSON.stringify(steps)}) {
