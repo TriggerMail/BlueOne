@@ -1,15 +1,17 @@
-// Builds the Proofly install files for GitHub Pages from the private source repo.
+// Builds the Proofly install files for GitHub Pages from this repo (BlueOne).
 //
-//   SOURCE_TOKEN=<read-only token> node tools/proofly/installation/build.mjs <out-dir>
+//   node tools/proofly/installation/build.mjs <out-dir>        (needs the channel branches fetched)
 //   node tools/proofly/installation/build.mjs <out-dir> --from <local proofly.user.js>   (testing)
 //
-// For each channel in channels.json it fetches proofly.user.js from that channel's branch,
+// For each channel in channels.json it reads tools/proofly/proofly.user.js from that channel's
+// branch of this repo (git show origin/<branch>:<path>, falling back to the local branch),
 // points it at that channel's proxy (main address + backup address), makes it install and
 // update from this site, and writes <file>.user.js and <file>.meta.js into <out-dir>.
 // A fetched file that is not recognisably the Proofly userscript stops the build.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cfg = JSON.parse(fs.readFileSync(path.join(here, "channels.json"), "utf8"));
@@ -25,13 +27,13 @@ const looksLikeProofly = (s) => typeof s === "string" && s.length < 2_000_000 &&
 
 async function fetchSource(branch) {
   if (fromFile) return fs.readFileSync(fromFile, "utf8");
-  const token = process.env.SOURCE_TOKEN;
-  if (!token) throw new Error("SOURCE_TOKEN is not set");
-  const url = `https://api.github.com/repos/${cfg.sourceRepo}/contents/${cfg.sourcePath}?ref=${encodeURIComponent(branch)}`;
-  const r = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github.raw+json",
-    "User-Agent": "blueone-proofly-build", "X-GitHub-Api-Version": "2022-11-28" } });
-  if (!r.ok) throw new Error(`GitHub ${r.status} reading ${cfg.sourceRepo}@${branch}`);
-  return r.text();
+  let lastErr;
+  for (const ref of [`origin/${branch}`, branch]) {
+    try {
+      return execFileSync("git", ["show", `${ref}:${cfg.sourcePath}`], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    } catch (e) { lastErr = e; }
+  }
+  throw new Error(`cannot read ${cfg.sourcePath} on branch ${branch}: ${String((lastErr && lastErr.stderr) || lastErr).trim()}`);
 }
 
 function setHeader(src, key, value) {

@@ -1,6 +1,5 @@
 {
-  "sourceRepo": "adityanmol/Proofly",
-  "sourcePath": "proofly.user.js",
+  "sourcePath": "tools/proofly/proofly.user.js",
   "siteBase": "https://triggermail.github.io/BlueOne/tools/proofly/installation",
   "bakedOrigin": "https://mailgun-inspect-proxy-624938529985.us-central1.run.app",
   "channels": [
@@ -15,7 +14,7 @@
     },
     {
       "id": "preprod",
-      "branch": "pre-prod",
+      "branch": "proofly-preprod",
       "file": "proofly-preprod",
       "name": "Proofly (pre-prod)",
       "namespace": "InsiderOne-preprod",

@@ -2,7 +2,7 @@
 
 **The best of Bluecore, built into Insider One.**
 
-BlueOne is the handshake between Bluecore and InsiderOne, bridging migration gaps with tools built by the people who know Bluecore best. Each tool brings a proven Bluecore capability into the InsiderOne panel.
+BlueOne is the handshake between Bluecore and InsiderOne, bridging migration gaps with tools built by the people who know Bluecore best, now bringing that expertise home to IO. Each tool brings a proven Bluecore capability into the InsiderOne panel.
 
 ## Tools
 

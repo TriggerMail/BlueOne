@@ -1,14 +1,13 @@
 # Publishes the BlueOne GitHub Pages site: https://triggermail.github.io/BlueOne/
 #
-# The site is this repo as-is, plus the Proofly install files, which are built from the
-# private adityanmol/Proofly repo (prod from branch main, pre-prod from branch pre-prod).
-# Runs on every push, every 15 minutes (so a Proofly release reaches the site without
-# anyone touching this repo), and on demand (Actions > Pages > Run workflow).
+# The site is this repo's main branch as-is, plus the Proofly install files, built from
+# tools/proofly/proofly.user.js in this repo (prod from branch main, pre-prod from branch
+# proofly-preprod). Runs on every push to main, every 15 minutes (so a push to
+# proofly-preprod reaches the site by itself), and on demand (Actions > Pages > Run workflow).
 #
 # One-time setup (repo admin):
 #   1. Settings > Pages > Build and deployment > Source: GitHub Actions
-#   2. Settings > Secrets and variables > Actions > New repository secret
-#        PROOFLY_SOURCE_TOKEN = fine-grained token, read-only "Contents" on adityanmol/Proofly
+#   (The PROOFLY_SOURCE_TOKEN secret is no longer used and can be deleted.)
 name: Pages
 
 on:
@@ -35,6 +34,9 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0   # all branches, so the Proofly build can read proofly-preprod
 
       - uses: actions/setup-node@v4
         with:
@@ -48,7 +50,6 @@ jobs:
 
       - name: Build Proofly install files
         env:
-          SOURCE_TOKEN: ${{ secrets.PROOFLY_SOURCE_TOKEN }}
           ERRORS_FILE: ${{ runner.temp }}/proofly-build-errors.txt
         run: node tools/proofly/installation/build.mjs _site/tools/proofly/installation
 
