@@ -1,0 +1,36 @@
+# Proofly: secret scan, tests and dependency audit. Runs only when something in tools/proofly changes.
+name: proofly-security
+on:
+  pull_request:
+    paths: ["tools/proofly/**", ".github/workflows/proofly-security.yml"]
+  push:
+    branches: [main, proofly-preprod]
+    paths: ["tools/proofly/**", ".github/workflows/proofly-security.yml"]
+permissions:
+  contents: read
+jobs:
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (whole repo history)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 git /repo --no-banner --redact
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/proofly
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: node --check server.js && node --check proofly.user.js
+      - run: npm test
+      - name: no secrets in the userscript
+        run: |
+          ! grep -nE '[0-9a-f]{32,}|@previews\.mailgun\.net"|PROXY_TOKEN' proofly.user.js
+      - run: npm audit --omit=dev --audit-level=high

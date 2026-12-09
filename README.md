@@ -14,6 +14,21 @@ BlueOne is the handshake between Bluecore and InsiderOne, bridging migration gap
 
 Each tool's own README has full install, update and development steps.
 
+## Branches
+
+`main` is production for every tool. Other branches belong to one tool and only change that tool's folder.
+
+| Branch | Tool | Purpose |
+|---|---|---|
+| `proofly-staging` | Proofly | Development |
+| `proofly-preprod` | Proofly | Pre-prod install (built to GitHub Pages every 15 minutes) |
+| `proofly-eoa` | Proofly | Experiment: IO's native Spam Test (Email on Acid). Kept separate, never merged unless decided |
+| `proofset-staging` | ProofSet | Development |
+| `proofset-preprod` | ProofSet | Pre-prod install (raw userscript from this branch) |
+| `io-bulk-domain-allowlist-staging` | IO Bulk Domain Allowlist | Development; merge to `main` to release |
+
+Each tool's history from its old repo (`adityanmol/Proofly`, `adityanmol/ProofSet`, `adityanmol/io-bulk-domain-allowlist`) was imported with it, so `git log -- tools/<tool>` shows the full story. Old tags are prefixed (`proofly-stable-v2.0.0`, `proofset-v1.0.0`).
+
 ## Documentation
 
 Tool overview pages live in `tools/<tool>/docs/`. The [docs page](https://triggermail.github.io/BlueOne/docs/) brings them together in one place.
@@ -27,6 +42,7 @@ BlueOne keeps the tools together for easy management, but every tool is independ
 - **Own versions.** Each tool keeps its own version number and bumps it on its own schedule.
 - **Prefixed tags.** Releases are tagged per tool: `proofset-v1.0.0`, `io-bulk-domain-allowlist-v1.4.2`.
 - **Prefixed branches.** A tool that needs extra release channels gets branches named after it (`proofset-staging`, `proofset-preprod`). Those branches only change files in that tool's folder, so merging them into `main` never touches another tool.
+- **Own CI.** A tool's workflow lives in `.github/workflows/<tool>-*.yml` and only runs when that tool's folder changes (e.g. `proofly-security.yml`).
 - **Commits touch one tool.** Keep each commit inside one tool's folder and start the message with the tool name, e.g. `proofset: ...`.
 
 ## Adding a tool
@@ -38,4 +54,4 @@ BlueOne keeps the tools together for easy management, but every tool is independ
 
 ## Removing a tool
 
-Delete its folder under `tools/`, remove its row from the table above, and delete any branches named after it. No other tool is affected.
+Delete its folder under `tools/`, remove its row from the table above, delete its workflows in `.github/workflows/`, and delete any branches and tags named after it. No other tool is affected.

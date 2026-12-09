@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Proofly proxy (tools/proofly)
+  - package-ecosystem: npm
+    directory: /tools/proofly
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /tools/proofly
+    schedule: { interval: weekly }
+  # Workflows for the whole repo
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
