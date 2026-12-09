@@ -1,5 +1,62 @@
 # Changelog
 
+## Production 1.3.1 / pre-prod 1.2.32: installs from the BlueOne Pages site
+
+- ProofSet now installs like Proofly (EOA): a small loader userscript on `https://triggermail.github.io/BlueOne/tools/proofset/installation/` (`proofset.user.js`, pre-prod `proofset-preprod.user.js`) that loads the code as a minified bundle pinned by SHA-256. Built and published by the Pages workflow from `main` (production) and `proofset-preprod` (pre-prod).
+- The in-app update check and the **Update** badge use the Pages install files instead of raw GitHub links.
+- Installs from the old raw GitHub links move over on their next update (those files now point to the Pages site).
+- No change to what ProofSet does or how it looks.
+
+## Production 1.3.0 (= pre-prod 1.2.31): designs at a glance
+
+- **Design badges:** every distinct email in the sample gets a letter and colour ("(A) 5 proofs"). Two proofs are the same design when the customer sees the same text and images; link destinations, tracking codes and email addresses are ignored. A is the design with the most proofs.
+- **Design tooltips** compare each design with Design A in plain words ("Some text differs", "Some images differ"; an image counts as different only when the picture differs, not just the file name) and say when only the email address changes between proofs.
+- **Proofs ordered by design** (A, then B, C, ...), with a short glide-and-sparkle animation as they sort once rendering finishes. A **Design** dropdown on the right shows a single design. Hovering a card outlines every proof of the same design.
+- **Audience size** in the top line ("your ~1.2M customers in <segment>").
+- **Desktop layout in the grid:** proofs render at the template's desktop width and scale to fit, so responsive templates no longer show their mobile layout.
+- **Loading:** cards rotate "Filling in their details…", "Personalizing their email…", "Almost ready…"; the previous proofs' details are cleared while a new segment loads; smaller spinner, larger message.
+
+## Pre-prod 1.2.31
+
+- Slower sorting animation: each card glides for 1.6 s (was 0.9 s), cards start 90 ms apart (was 45 ms), and the sparkles last a little longer.
+
+## Pre-prod 1.2.30
+
+- Hovering a card no longer dims proofs of other designs (they are already ordered by design). The 1px outline on every proof of the hovered design stays.
+
+## Pre-prod 1.2.29
+
+- Cards waiting for IO now rotate "Filling in their details…", "Personalizing their email…", "Almost ready…" (every 1.8 s) instead of "Rendering…". One timer for all cards, stopped once every card has rendered.
+
+## Pre-prod 1.2.28
+
+- Sorting animation: once the proofs finish rendering (and after "Load more proofs"), cards glide from where they rendered to their place in design order. Moving cards lift, tilt slightly and glow in their design colour, then land with a few sparkles. Uses the Web Animations API (no extra calls, nothing kept running afterwards) and is skipped when the viewer's system asks for reduced motion. Changing the Design dropdown does not animate.
+
+## Pre-prod 1.2.27
+
+- Removed the "All proofs | Group by design" switch and the grouped view (section headings, "+N more" stacks). Proofs are already ordered by design (A first, then B, C, ...), so one view is enough.
+- The **Design** dropdown now sits on the right of the header in that single view, shown whenever the sample has more than one design, to show just one design.
+
+## Pre-prod 1.2.26
+
+- Design tooltips no longer say "Same text and images across these N proofs"; when only the email address changes between a design's proofs they say "Only the email address changes between these proofs."
+- Proofs are always ordered by design: Design A first, then B, C, ... in both "All proofs" and "Group by design" (single-proof designs included). Failed proofs come last.
+
+## Pre-prod 1.2.25
+
+- Hover highlight on proof cards is a 1px border (was 3px).
+- Proofs open in "All proofs". The design filter shows only in "Group by design", right aligned, always as a dropdown ("All designs", "Design A (5 proofs)", ...). Switching back to "All proofs" clears the filter.
+- While new proofs load, the previous proofs' summary line, view switch and design filter are hidden.
+- Loading screen: smaller spinner and status text, larger rotating message.
+
+## Pre-prod 1.2.24
+
+- Simpler design tooltips (design badge, group heading and design chips), one idea per line, for example:
+  - "Design A · 5 of 8 proofs / Same text and images across these 5 proofs; only the email address changes."
+  - "Design B · 2 of 8 proofs / Some text differs from Design A."
+- Every design is compared with Design A: "Some text differs", "Some images differ" or "Some text and images differ". Images count as different only when the picture differs: two files with different names but the same picture (such as a partner logo saved under each partner's code) count as the same. When that is the only difference, the tooltip says "Looks the same as Design A; only an image file name differs."
+- Removed "Hover the card to see them", "email addresses, links and tracking codes ignored", "Email differs" and "N image variants" from the tooltips.
+
 ## Pre-prod 1.2.23
 
 - "Email differs" (and "N image variants") no longer appear as text on the cards or in the grouped view; they are only in the tooltip of the design label (e.g. hovering "A 5 proofs") and of the design chips.

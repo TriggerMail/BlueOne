@@ -1,15 +1,15 @@
 // ==UserScript==
 // @name         ProofSet (IO multi-user proofs)
 // @namespace    bluecore.cam.proofset
-// @version      1.2.0
+// @version      1.3.1
 // @description  Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
 // @run-at       document-idle
 // @grant        none
 // @homepageURL  https://github.com/TriggerMail/BlueOne/tree/main/tools/proofset
-// @updateURL    https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js
-// @downloadURL  https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js
+// @updateURL    https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.meta.js
+// @downloadURL  https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js
 // ==/UserScript==
 
 /*
@@ -48,10 +48,11 @@
   const CHANNEL = 'prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.1';
+  // The install file on the BlueOne GitHub Pages site (a small loader; its header carries @version).
   const UPDATE_URL = IS_PROD
-    ? 'https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js'
-    : 'https://raw.githubusercontent.com/TriggerMail/BlueOne/proofset-preprod/tools/proofset/ProofSet.preprod.user.js';
+    ? 'https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js'
+    : 'https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset-preprod.user.js';
 
   const CFG = {
     sampleSize: 8, // proofs per batch; "Load more proofs" adds another batch
@@ -591,7 +592,7 @@
   // Link destinations are NOT compared: they differ for every customer (personal tracking, unsubscribe and
   // view-in-browser links), so they would make every proof unique. Email addresses in the text are
   // recognised as emails and treated as one placeholder, so "sent to a@x.com" vs "sent to b@y.com" is the
-  // same design. raw = the exact image URLs, used to note image variants inside one design.
+  // same design.
   const partsCache = new Map();
   const EMAIL_IN_TEXT = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
   function designParts(html) {
@@ -607,7 +608,6 @@
       text,
       emails,
       imgs: imgEls.map((i) => stripUrl(i.getAttribute('src'))),
-      raw: JSON.stringify(imgEls.map((i) => i.getAttribute('src') || '')),
     };
     if (partsCache.size > 200) partsCache.clear();
     partsCache.set(html, out);
@@ -617,6 +617,110 @@
     const p = designParts(html);
     return p ? JSON.stringify([p.text, p.imgs]) : '';
   }
+  // True when two image URLs show the same picture (same size, near-identical pixels on a 16x16 sample).
+  // Used only to word the design tooltips: two files with different names can hold the same picture
+  // (e.g. a partner logo saved under each partner's code). Unreadable images count as different.
+  const imgLookCache = new Map();
+  function imgFingerprint(url) {
+    if (imgLookCache.has(url)) return imgLookCache.get(url);
+    const pr = new Promise((resolve) => {
+      const im = new Image();
+      const t = setTimeout(() => resolve(null), 8000);
+      im.crossOrigin = 'anonymous';
+      im.referrerPolicy = 'no-referrer';
+      im.onload = () => {
+        clearTimeout(t);
+        try {
+          const c = document.createElement('canvas');
+          c.width = 16; c.height = 16;
+          const x = c.getContext('2d');
+          x.drawImage(im, 0, 0, 16, 16);
+          resolve({ w: im.naturalWidth, h: im.naturalHeight, px: x.getImageData(0, 0, 16, 16).data });
+        } catch (e) { resolve(null); } // canvas blocked (no CORS): cannot tell
+      };
+      im.onerror = () => { clearTimeout(t); resolve(null); };
+      im.src = url;
+    });
+    if (imgLookCache.size > 300) imgLookCache.clear();
+    imgLookCache.set(url, pr);
+    return pr;
+  }
+  async function imagesLookSame(a, b) {
+    if (a === b) return true;
+    if (!/^https?:\/\//i.test(a) || !/^https?:\/\//i.test(b)) return false;
+    const [fa, fb] = await Promise.all([imgFingerprint(a), imgFingerprint(b)]);
+    if (!fa || !fb || fa.w !== fb.w || fa.h !== fb.h) return false;
+    let diff = 0;
+    for (let i = 0; i < fa.px.length; i++) diff += Math.abs(fa.px[i] - fb.px[i]);
+    return diff / fa.px.length < 2; // average difference under 2 of 255 per channel
+  }
+
+  // After the proofs render, cards glide from where they were to their place in design order (FLIP:
+  // measure, reorder, then animate the difference). Moving cards lift and glow in their design colour,
+  // with a few sparkles where they land. Web Animations only (not CSS transitions, which ProofSet turns
+  // off inside its overlay); skipped when the viewer prefers reduced motion or nothing moved.
+  function magicReorder(cards, reorder) {
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const before = new Map(cards.map((c) => [c, c.getBoundingClientRect()]));
+    reorder();
+    if (reduce || typeof Element.prototype.animate !== 'function') return;
+    let k = 0;
+    cards.forEach((c) => {
+      if (c.classList.contains('ps-off')) return;
+      const a = before.get(c);
+      const b = c.getBoundingClientRect();
+      if (!a || !a.width) return;
+      const dx = a.left - b.left;
+      const dy = a.top - b.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      const col = getComputedStyle(c).getPropertyValue('--dc').trim() || '#0a2ecc';
+      const delay = Math.min(k++ * 90, 800);
+      c.style.zIndex = '3';
+      const anim = c.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(1)`, boxShadow: '0 0 0 0 rgba(0,0,0,0)' },
+        { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 18}px) scale(1.05) rotate(${dx > 0 ? -1.5 : 1.5}deg)`, boxShadow: `0 22px 44px rgba(17,24,39,.22), 0 0 0 2px ${col}, 0 0 28px ${col}`, offset: 0.45 },
+        { transform: 'translate(0, 0) scale(1)', boxShadow: `0 0 0 1px ${col}, 0 0 18px ${col}`, offset: 0.85 },
+        { transform: 'none', boxShadow: '0 0 0 0 rgba(0,0,0,0)' },
+      ], { duration: 1600, delay, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'backwards' });
+      anim.onfinish = anim.oncancel = () => { c.style.zIndex = ''; };
+      setTimeout(() => sparkle(c, col), delay + 1150);
+    });
+  }
+  function sparkle(card, col) {
+    if (!card.isConnected) return;
+    for (let i = 0; i < 6; i++) {
+      const sp = document.createElement('span');
+      sp.textContent = '\u2726';
+      sp.setAttribute('aria-hidden', 'true');
+      sp.style.cssText = `position:absolute;pointer-events:none;z-index:4;font-size:${10 + Math.random() * 10}px;color:${col};`
+        + `left:${10 + Math.random() * 80}%;top:${5 + Math.random() * 40}%;text-shadow:0 0 6px ${col}`;
+      card.appendChild(sp);
+      const ang = Math.random() * Math.PI * 2;
+      sp.animate([
+        { transform: 'translate(0,0) scale(0) rotate(0deg)', opacity: 0 },
+        { transform: `translate(${Math.cos(ang) * 14}px, ${Math.sin(ang) * 14}px) scale(1.2) rotate(90deg)`, opacity: 1, offset: 0.35 },
+        { transform: `translate(${Math.cos(ang) * 30}px, ${Math.sin(ang) * 30 - 10}px) scale(0) rotate(180deg)`, opacity: 0 },
+      ], { duration: 1100 + Math.random() * 400, delay: i * 70, easing: 'ease-out' }).onfinish = () => sp.remove();
+    }
+  }
+
+  // Waiting message on each card while IO renders it, in order and repeating. One timer for all cards;
+  // it stops by itself once no card is waiting.
+  const CARD_WAIT = ['Filling in their details…', 'Personalizing their email…', 'Almost ready…'];
+  let cardWaitTimer = null;
+  function rotateCardWait(root) {
+    if (cardWaitTimer) return;
+    cardWaitTimer = setInterval(() => {
+      const els = root.querySelectorAll('.ps-rot');
+      if (!els.length) { clearInterval(cardWaitTimer); cardWaitTimer = null; return; }
+      els.forEach((el) => {
+        const k = (Number(el.dataset.k) + 1) % CARD_WAIT.length;
+        el.dataset.k = k;
+        el.textContent = CARD_WAIT[k];
+      });
+    }, 1800);
+  }
+
   // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
   const DESIGN_COLORS = ['#0a2ecc', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#a21caf'];
   const designLetter = (i) => (i >= 26 ? String.fromCharCode(65 + Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
@@ -839,12 +943,6 @@
   .ps-meta .l2 b{color:#111827}
   .ps-sort{display:flex;align-items:center;gap:6px;font-size:12px;color:#656f85;white-space:nowrap}
   .ps-sort[hidden]{display:none}
-  .ps-seg button:disabled{opacity:.45;cursor:not-allowed;background:#fff}
-  .ps-seg{display:inline-flex;border:1px solid #b7c3f7;border-radius:4px;overflow:hidden}
-  .ps-seg button{height:26px;padding:0 10px;border:0;background:#fff;color:#0a2ecc;font-family:inherit;font-size:12px;cursor:pointer}
-  .ps-seg button + button{border-left:1px solid #b7c3f7}
-  .ps-seg button:hover{background:#eef1fd}
-  .ps-seg button.on{background:#0a2ecc;color:#fff}
   .ps-audpick{position:relative}
   .ps-audbtn{display:inline-flex;align-items:center;gap:6px;max-width:260px;border:0;background:none;padding:0;color:#0a2ecc;font-family:inherit;font-size:13px;cursor:pointer}
   .ps-audbtn .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -892,8 +990,8 @@
   .ps-flag.err{background:#fee2e2;color:#b91c1c}.ps-flag.warn{background:#fef3c7;color:#92400e}.ps-flag.info{background:#e0e7ff;color:#3730a3}.ps-flag.ver{background:#dae1fb;color:#0a2ecc;font-weight:600}
   .ps-ver:empty{display:none}
   .ps-busy{display:flex;flex-direction:column;align-items:center;gap:10px}
-  .ps-stage{font-weight:600;color:#111827}.ps-fun{font-size:13px;color:#6b7280;font-style:italic}
-  .ps-spin{width:28px;height:28px;border:3px solid #dae1fb;border-top-color:#0a2ecc;border-radius:50%;animation:ps-r .8s linear infinite}
+  .ps-stage{font-size:12px;font-weight:600;color:#656f85}.ps-fun{font-size:16px;color:#2c3546;font-style:italic}
+  .ps-spin{width:20px;height:20px;border:2px solid #dae1fb;border-top-color:#0a2ecc;border-radius:50%;animation:ps-r .8s linear infinite}
   .ps-spin.sm{display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:-1px;margin-right:6px}
   @keyframes ps-r{to{transform:rotate(360deg)}}
   .ps-aud input:disabled{background:#f9fafb}
@@ -909,22 +1007,8 @@
   .ps-dsel{height:30px;border:1px solid #c9d0d9;border-radius:4px;padding:0 8px;font-family:inherit;font-size:13px;color:#2c3546;background:#fff}
   .ps-dnote{padding:8px 12px 0;font-size:12px;color:#656f85}
   .ps-dnote:empty{display:none}
-  .ps-card.ps-dim{opacity:.3}
-  .ps-card.ps-hl{box-shadow:0 0 0 3px var(--dc)}
-  .ps-card.ps-off,.ps-card.ps-stk{display:none}
-  .ps-ghead{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding-top:6px;border-top:1px solid #e1e5ea;margin-bottom:-14px}
-  .ps-ghead:first-child{border-top:0;padding-top:0}
-  .ps-ghead .t{font-size:14px;font-weight:600;color:#2c3546}
-  .ps-ghead .n{font-size:12px;color:#656f85}
-  .ps-ghead[hidden],.ps-gmore[hidden],.ps-dchips[hidden]{display:none}
-  .ps-gmore{border:1px dashed #b7c3f7;border-radius:6px;background:#fff;color:#0a2ecc;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:160px}
-  .ps-gmore:hover{background:#eef1fd}
-  .ps-gmore b{font-size:22px}.ps-gmore span{font-size:12px;color:#656f85}
-  .ps-dchips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-4px 0 14px;font-size:12px;color:#656f85}
-  .ps-dchips button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 4px;border-radius:15px;border:1px solid #c9d0d9;background:#fff;color:#2c3546;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
-  .ps-dchips button.all{padding:0 12px}
-  .ps-dchips button.on{border-color:#2c3546;box-shadow:0 0 0 1px #2c3546;background:#f3f5fa}
-  .ps-dchips button i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:11px;background:var(--dc);color:#fff;font-size:11px}
+  .ps-card.ps-hl{box-shadow:0 0 0 1px var(--dc)}
+  .ps-card.ps-off{display:none}
   .ps-card.ps-new{animation:ps-in .4s cubic-bezier(.2,.8,.2,1) backwards}
   @keyframes ps-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.ps-card.ps-new{animation:none}}
@@ -1622,11 +1706,8 @@
         </div>
         <div class="ps-bar">
           <div class="ps-meta" id="ps-meta"></div>
-          <div class="ps-sort" id="ps-sort" hidden>
-            <span class="ps-seg" role="group" aria-label="Proof view"><button type="button" data-m="all">All proofs</button><button type="button" data-m="group">Group by design</button></span>
-          </div>
+          <div class="ps-sort" id="ps-sort" hidden></div>
         </div>
-        <div class="ps-dchips" id="ps-dchips" hidden></div>
         <div id="ps-body"></div>
       </div>`;
     document.body.appendChild(ov);
@@ -1713,6 +1794,9 @@
     };
     function showLoading(stage) {
       stopLoading();
+      // Nothing from the previous proofs stays on screen while new ones load.
+      $('ps-meta').innerHTML = '';
+      $('ps-sort').hidden = true;
       let i = Math.floor(Math.random() * FUN.length);
       $('ps-body').innerHTML = `<div class="ps-empty ps-busy"><div class="ps-spin"></div>
         <div class="ps-stage">${esc(stage)}</div><div class="ps-fun">${esc(FUN[i])}</div></div>`;
@@ -1869,7 +1953,6 @@
 
       stopLoading();
       $('ps-sort').hidden = true;
-      if (!opts.append) $('ps-dchips').hidden = true;
       let done = 0;
       const progress = () => {
         $('ps-meta').innerHTML = `<span class="ps-spin sm"></span> Rendering proofs: <b>${done} of ${users.length}</b> ready. ${esc(FUN[done % FUN.length])}`;
@@ -1904,11 +1987,12 @@
         c.innerHTML = `<div class="ps-ch">${who}<span class="sz">…</span></div><span class="ps-ver"></span>
           <div class="ps-flags"></div><div class="ps-dnote"></div>
           <div class="ps-sub"><b>Subject:</b> <span class="sj">…</span></div>
-          <div class="ps-frame"><div class="ps-load">Rendering…</div></div>`;
+          <div class="ps-frame"><div class="ps-load ps-rot" data-k="0">${CARD_WAIT[0]}</div></div>`;
         grid.appendChild(c);
         added.push(c);
         return c;
       });
+      rotateCardWait(ov);
       done = cards.length - added.length;
       progress();
       if (added.length && opts.append) {
@@ -1934,13 +2018,11 @@
       const sigs = parts.map((p) => (p ? JSON.stringify([p.text, p.imgs]) : ''));
       const groupSize = {};
       const firstAt = {};
-      const variants = {};
       const emailSets = {}; // the email addresses each proof shows, per design
       sigs.forEach((sg, i) => {
         if (!sg) return;
         groupSize[sg] = (groupSize[sg] || 0) + 1;
         if (!(sg in firstAt)) firstAt[sg] = i;
-        (variants[sg] = variants[sg] || new Set()).add(parts[i].raw);
         (emailSets[sg] = emailSets[sg] || new Set()).add(JSON.stringify(parts[i].emails || []));
       });
       const letters = grid._psLetters || (grid._psLetters = new Map());
@@ -1953,15 +2035,40 @@
         .sort((a, b) => a.idx - b.idx);
       designs.forEach((d) => { d.letter = designLetter(d.idx); d.color = DESIGN_COLORS[d.idx % DESIGN_COLORS.length]; });
       const proofsWord = (n) => (n === 1 ? '1 proof' : `${n} proofs`);
+      // Tooltip for a design: its count, then how it compares with Design A (the reference: the design
+      // most proofs had when ProofSet first grouped them), and whether only the email address changes
+      // between its own proofs. Images count as different only when they look different (checked below).
+      const refD = designs.find((d) => d.idx === 0);
+      const imgListDiffers = (a, b) => a.length !== b.length || a.some((u, k) => u !== b[k]);
       designs.forEach((d) => {
-        // Same design, but worth knowing: the proofs show different email addresses (counted as the same
-        // design on purpose), or their image URLs differ only in tracking codes.
-        const notes = [];
-        if (d.n > 1 && emailSets[d.sg].size > 1) notes.push('Email differs');
-        const v = variants[d.sg].size;
-        if (d.n > 1 && v > 1) notes.push(`${v} image variants`);
-        d.note = notes.join(' · ');
+        d.emailOnly = d.n > 1 && emailSets[d.sg].size > 1;
+        d.textDiff = !!refD && d !== refD && d.parts.text !== refD.parts.text;
+        d.imgDiff = !!refD && d !== refD && imgListDiffers(d.parts.imgs, refD.parts.imgs);
       });
+      const designTip = (d) => {
+        const lines = [`Design ${d.letter} · ${d.n} of ${rendered} proofs`];
+        if (refD && d !== refD) {
+          lines.push(d.textDiff && d.imgDiff ? `Some text and images differ from Design ${refD.letter}.`
+            : d.textDiff ? `Some text differs from Design ${refD.letter}.`
+              : d.imgDiff ? `Some images differ from Design ${refD.letter}.`
+                : `Looks the same as Design ${refD.letter}; only an image file name differs.`);
+        }
+        if (d.emailOnly) lines.push('Only the email address changes between these proofs.');
+        return lines.join('\n');
+      };
+      const paintTips = () => document.querySelectorAll('[data-dl]').forEach((el) => {
+        const d = designs.find((x) => x.letter === el.dataset.dl);
+        if (d) el.title = designTip(d);
+      });
+      // Image files that differ from Design A by name may still show the same picture: check, then reword.
+      if (refD) {
+        designs.filter((d) => d.imgDiff && d.parts.imgs.length === refD.parts.imgs.length).forEach((d) => {
+          const pairs = d.parts.imgs.map((u, k) => [u, refD.parts.imgs[k]]).filter(([a, b]) => a !== b);
+          Promise.all(pairs.map(([a, b]) => imagesLookSame(a, b))).then((same) => {
+            if (same.every(Boolean)) { d.imgDiff = false; paintTips(); }
+          });
+        });
+      }
       const bySig = new Map(designs.map((d) => [d.sg, d]));
       const rendered = sigs.filter(Boolean).length;
       const shared = designs.filter((d) => d.n > 1);
@@ -1977,8 +2084,8 @@
         const note = cards[i].querySelector('.ps-dnote');
         if (d && !view.test) {
           cards[i].style.setProperty('--dc', d.color);
-          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" title="${esc(`Design ${d.letter}: ${d.n} of ${rendered} proofs look like this (same text and images; email addresses, links and tracking codes ignored).${d.note ? ' ' + d.note + '.' : ''} Hover the card to see them.`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
-          note.textContent = ''; // notes ("Email differs", image variants) live only in the badge tooltip
+          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" data-dl="${d.letter}" title="${esc(designTip(d))}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
+          note.textContent = ''; // how the design differs lives only in the badge tooltip
         } else { ver.innerHTML = ''; note.textContent = ''; }
         if (!cards[i]._psHover) {
           cards[i]._psHover = true;
@@ -1987,104 +2094,46 @@
         }
       });
 
-      // Hovering a card or a chip lights up every proof with the same design and dims the rest.
+      // Hovering a card outlines every proof with the same design (no dimming: proofs are already ordered by design).
       function highlight(letter) {
         [...grid.querySelectorAll('.ps-card')].forEach((c) => {
           const on = !!letter && c._psDesign === letter;
           c.classList.toggle('ps-hl', on);
-          c.classList.toggle('ps-dim', !!letter && !on);
         });
       }
 
-      // View: "All proofs" (default, every proof in its original order) or "Group by design"
-      // (one section per design, most proofs first; extra proofs stack behind a "+N more" tile).
-      // Design chips filter to one design. A segmented control: clicking the active option does nothing.
+      // One view: every proof ordered by design (A first, then B, C, ...; failed proofs last; sample order
+      // within a design). The Design dropdown on the right shows just one design.
       const items = cards.map((card, i) => ({ card, i, d: bySig.get(sigs[i]) || null }));
-      const open = grid._psOpen || (grid._psOpen = new Set());
-      const applyView = () => {
-        const mode = grid._psView || 'all';
+      const applyView = (animate) => {
         const filter = grid._psFilter || '';
-        grid.querySelectorAll('.ps-ghead,.ps-gmore').forEach((n) => n.remove());
-        items.forEach((it) => it.card.classList.toggle('ps-off', !inFilter(it.d, filter)));
-        items.forEach((it) => it.card.classList.remove('ps-stk'));
-        if (mode !== 'group') {
-          items.slice().sort((a, b) => a.i - b.i).forEach((it) => grid.appendChild(it.card));
-          return;
-        }
-        const order = designs.slice().sort((a, b) => b.n - a.n || a.idx - b.idx);
-        order.forEach((d) => {
-          const mine = items.filter((it) => it.d === d).sort((a, b) => a.i - b.i);
-          const head = document.createElement('div');
-          head.className = 'ps-ghead';
-          head.hidden = !inFilter(d, filter);
-          head.innerHTML = `<span class="ps-dz" style="--dc:${d.color}"><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>`;
-          head.title = d.note ? `Design ${d.letter} · ${proofsWord(d.n)} · ${d.note}` : '';
-          grid.appendChild(head);
-          const isOpen = open.has(d.letter);
-          mine.forEach((it, k) => { grid.appendChild(it.card); if (k > 0 && !isOpen) it.card.classList.add('ps-stk'); });
-          if (mine.length > 1) {
-            const more = document.createElement('button');
-            more.type = 'button';
-            more.className = 'ps-gmore';
-            more.hidden = head.hidden;
-            more.innerHTML = isOpen ? '<b>Less</b><span>Collapse this design</span>' : `<b>+${mine.length - 1}</b><span>${mine.length - 1 === 1 ? '1 more proof' : `${mine.length - 1} more proofs`}</span>`;
-            more.setAttribute('aria-expanded', String(isOpen));
-            more.onclick = () => { if (open.has(d.letter)) open.delete(d.letter); else open.add(d.letter); applyView(); };
-            grid.appendChild(more);
-          }
-        });
-        items.filter((it) => !it.d).forEach((it) => grid.appendChild(it.card)); // failed proofs last
+        const rank = (it) => (it.d ? it.d.idx : Infinity);
+        const reorder = () => {
+          items.forEach((it) => it.card.classList.toggle('ps-off', !inFilter(it.d, filter)));
+          items.slice().sort((a, b) => rank(a) - rank(b) || a.i - b.i).forEach((it) => grid.appendChild(it.card));
+        };
+        if (animate) magicReorder(items.map((it) => it.card), reorder);
+        else reorder();
       };
       const sortBox = $('ps-sort');
-      const segBtns = [...sortBox.querySelectorAll('button')];
-      const paintSeg = () => segBtns.forEach((b) => { const on = b.dataset.m === (grid._psView || 'all'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-      segBtns.forEach((b) => {
-        b.onclick = () => {
-          if (b.dataset.m === (grid._psView || 'all')) return; // already showing: nothing to do
-          grid._psView = b.dataset.m;
-          applyView();
-          paintSeg();
-        };
-      });
-      const chips = $('ps-dchips');
-      // Up to 8 designs: one chip each. More: chips for designs shared by 2+ proofs, and one chip
-      // listing the single-proof designs' letters ("C D F +6 · 1 proof each").
+      // Up to 8 designs: one option each. More: options for designs shared by 2+ proofs, and one option
+      // for the single-proof designs ("C, D, F +6 · 1 proof each").
       const soloLetters = (max) => solo.slice(0, max).map((d) => d.letter).join(', ') + (solo.length > max ? ` +${solo.length - max}` : '');
-      const paintChips = () => {
+      const paintFilter = () => {
         const f = grid._psFilter || '';
-        const setFilter = (v) => { grid._psFilter = v; applyView(); paintChips(); };
-        if (shared.length > 5) {
-          // Many shared designs: one dropdown instead of a long row of chips.
-          chips.innerHTML = '<label for="ps-dsel">Design</label><select id="ps-dsel" class="ps-dsel">'
-            + `<option value="">All (${proofsWord(rendered)})</option>`
-            + (designs.length <= 8 ? designs : shared).map((d) => `<option value="${d.letter}"${f === d.letter ? ' selected' : ''}>Design ${d.letter} (${proofsWord(d.n)})</option>`).join('')
-            + (designs.length > 8 && solo.length ? `<option value="${SOLO}"${f === SOLO ? ' selected' : ''}>${esc(soloLetters(99))} · 1 proof each</option>` : '')
-            + '</select>';
-          chips.querySelector('select').onchange = (e) => setFilter(e.target.value);
-          return;
-        }
-        chips.innerHTML = '<span>Designs</span>'
-          + `<button type="button" class="all${f ? '' : ' on'}" aria-pressed="${!f}">All</button>`
-          + (designs.length <= 8 ? designs : shared).map((d) => `<button type="button" data-d="${d.letter}" class="${f === d.letter ? 'on' : ''}" aria-pressed="${f === d.letter}" style="--dc:${d.color}" title="${esc(`Design ${d.letter} · ${proofsWord(d.n)}${d.note ? ' · ' + d.note : ''}`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>x${d.n}</button>`).join('')
-          + (designs.length > 8 && solo.length
-            ? `<button type="button" data-d="${SOLO}" class="all${f === SOLO ? ' on' : ''}" aria-pressed="${f === SOLO}" title="${esc(`Designs ${soloLetters(99)}: each one is seen by only one customer in this sample`)}">`
-              + solo.slice(0, 3).map((d) => `<i aria-hidden="true" style="--dc:${d.color}">${d.letter}</i>`).join('')
-              + (solo.length > 3 ? `+${solo.length - 3} ` : '') + '· 1 proof each</button>'
-            : '');
-        chips.querySelectorAll('button').forEach((b) => {
-          const v = b.dataset.d || '';
-          b.onclick = () => setFilter(v && grid._psFilter !== v ? v : '');
-          if (v && v !== SOLO) { b.onmouseenter = () => highlight(v); b.onmouseleave = () => highlight(''); }
-        });
+        sortBox.innerHTML = '<label for="ps-dsel">Design</label><select id="ps-dsel" class="ps-dsel">'
+          + `<option value="">All designs (${proofsWord(rendered)})</option>`
+          + (designs.length <= 8 ? designs : shared).map((d) => `<option value="${d.letter}"${f === d.letter ? ' selected' : ''}>Design ${d.letter} (${proofsWord(d.n)})</option>`).join('')
+          + (designs.length > 8 && solo.length ? `<option value="${SOLO}"${f === SOLO ? ' selected' : ''}>${esc(soloLetters(99))} · 1 proof each</option>` : '')
+          + '</select>';
+        sortBox.querySelector('select').onchange = (e) => { grid._psFilter = e.target.value; applyView(); };
       };
       const fNow = grid._psFilter || '';
       if (fNow && !(fNow === SOLO ? designs.length > 8 && solo.length : designs.some((d) => d.letter === fNow))) grid._psFilter = '';
-      applyView();
-      paintSeg();
-      paintChips();
-      // Nothing to group when no design is shared: chips and the view switch stay hidden.
-      sortBox.hidden = view.test || rendered < 2 || !shared.length;
-      chips.hidden = view.test || rendered < 2 || !shared.length;
+      applyView(true); // glide the cards into design order
+      paintFilter();
+      // Only worth filtering when the sample has more than one design.
+      sortBox.hidden = view.test || rendered < 2 || designs.length < 2;
 
       const ok = results.filter((r) => !r.error && r.bytes);
       const avg = ok.length ? ok.reduce((a, r) => a + r.bytes, 0) / ok.length : 0;

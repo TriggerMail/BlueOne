@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Proofly Technical Documentation</title>
+<meta name="claude:search" content="Technical documentation for Proofly: architecture, tech stack, an animated step-by-step proof flow, components, proof matching, distribution, security model, risks and release history. Engineering design doc style with a section index.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
@@ -171,6 +172,8 @@ details p{color:var(--muted);padding:0 0 16px}
 .future{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 .future .card{border-style:dashed;border-color:var(--indigo)}
 .future .tag{color:var(--indigo)}
+.rel td:first-child{white-space:nowrap;font-weight:600}
+.rel tr.cur td{background:var(--accent-soft)}
 footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px;display:flex;flex-wrap:wrap;gap:8px 20px}
 </style>
 <style>
@@ -212,6 +215,7 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
     <a href="#distribution" data-s="distribution"><span>06</span>Distribution</a>
     <a href="#security" data-s="security"><span>07</span>Security model</a>
     <a href="#operations" data-s="operations"><span>08</span>Operations and risks</a>
+    <a href="#history" data-s="history"><span>09</span>Release history</a>
   </nav>
 <div class="wrap">
 
@@ -222,14 +226,14 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
       <h2 style="margin:6px 0 10px">Technical documentation</h2>
       <p class="lede2">How Proofly works behind the scenes: the systems involved, how a proof travels from IO to Mailgun and back, how releases reach every user, and how secrets are kept safe.</p>
       <div class="chips">
-        <span class="chip hot"><b>v1.6.0</b> architecture</span>
+        <span class="chip hot"><b>v2.0.0</b> architecture</span>
         <span class="chip"><b>3</b> systems</span>
         <span class="chip"><b>10</b>-step proof flow</span>
         <span class="chip"><b>0</b> secrets in the browser</span>
       </div>
     </div>
     <div class="ps">
-      <div class="card gap"><div class="tag">Principle</div><p>IO itself is the sender. Proofly triggers IO's own test send to the Mailgun inbox, so the proofs reflect exactly what IO delivers.</p></div>
+      <div class="card gap"><div class="tag">Principle</div><p>IO renders the email. Proofly takes the HTML from IO's own preview, with Liquid resolved for a customer from the campaign's segment, so the proofs reflect what IO delivers. No test email is sent.</p></div>
       <div class="card fix"><div class="tag">Principle</div><p>The browser never talks to Mailgun directly. Every Mailgun call goes through the Cloud Run proxy, which adds the API key server-side.</p></div>
     </div>
   </header>
@@ -237,11 +241,11 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
   <section class="sec" id="architecture" aria-labelledby="a-h">
     <div class="sec-head"><div class="eyebrow"><span class="no">01</span> Architecture</div><h2 id="a-h">Three parts, one job each</h2></div>
     <div class="sys">
-      <div class="card"><div class="tag">Browser</div><h3>Tampermonkey userscript</h3><p>Runs inside the InsiderOne panel. Adds the Proofly CTA, drives IO's test send and shows the email proofs.</p></div>
-      <div class="card"><div class="tag">Server</div><h3>Google Cloud Run proxy</h3><p>Holds every secret, forwards Mailgun API calls, serves the userscript and hosts Public Preview pages.</p></div>
-      <div class="card"><div class="tag">Rendering</div><h3>Mailgun Inspect</h3><p>The Email Preview API receives IO's test email and renders it across ~50+ email clients and devices by default.</p></div>
+      <div class="card"><div class="tag">Browser</div><h3>Tampermonkey userscript</h3><p>Runs inside the InsiderOne panel. Adds the Proofly button and client picker, collects IO's rendered HTML and shows the email proofs.</p></div>
+      <div class="card"><div class="tag">Server</div><h3>Google Cloud Run proxy</h3><p>Holds every secret, submits the HTML to Mailgun, issues short-lived signed tokens, serves the userscript and hosts Public Preview pages.</p></div>
+      <div class="card"><div class="tag">Rendering</div><h3>Mailgun Inspect</h3><p>The Email Preview API receives the HTML, returns a test ID and renders it across 34 email clients and devices by default (up to 50).</p></div>
     </div>
-    <p class="note-i">This page describes the v1.6.0 architecture at a design level. Exact route names, polling intervals and payload shapes live in the <a href="https://github.com/adityanmol/Proofly" target="_blank" rel="noopener"><code class="k">adityanmol/Proofly</code></a> repo.</p>
+    <p class="note-i">This page describes the v2.0.0 architecture at a design level. Exact route names, polling intervals and payload shapes live in the <a href="https://github.com/adityanmol/Proofly" target="_blank" rel="noopener"><code class="k">adityanmol/Proofly</code></a> repo.</p>
   </section>
 
   <section class="sec" id="tech-stack" aria-labelledby="t-h">
@@ -249,20 +253,20 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
     <div class="tablewrap"><table>
       <thead><tr><th>Layer</th><th>Technology</th><th>Role</th></tr></thead>
       <tbody>
-        <tr><td><b>Client</b></td><td>Tampermonkey userscript (JavaScript)</td><td>Injects the Proofly UI into IO's email editor and launch screen; drives IO's test send; shows the email proofs</td></tr>
-        <tr><td><b>Host app</b></td><td>InsiderOne panel (<code class="k">inone.useinsider.com</code>)</td><td>Sends the real test email to the Mailgun inbox</td></tr>
-        <tr><td><b>Proxy</b></td><td>Google Cloud Run service</td><td>Holds secrets, forwards Mailgun API calls, serves the userscript, hosts Public Preview pages</td></tr>
-        <tr><td><b>Rendering</b></td><td>Mailgun Inspect, Email Preview API (v2)</td><td>Renders the test email across ~50+ email clients and devices (configurable)</td></tr>
+        <tr><td><b>Client</b></td><td>Tampermonkey userscript (JavaScript)</td><td>Injects the Proofly UI on IO's email Design step; collects IO's rendered HTML; shows the email proofs</td></tr>
+        <tr><td><b>Host app</b></td><td>InsiderOne panel (<code class="k">inone.useinsider.com</code>)</td><td>Renders the final HTML through its own preview call, as a customer from the campaign's segment (test profile as fallback)</td></tr>
+        <tr><td><b>Proxy</b></td><td>Google Cloud Run service</td><td>Holds secrets, submits HTML to Mailgun, issues signed tokens, serves the userscript, hosts Public Preview pages; separate prod and pre-prod services</td></tr>
+        <tr><td><b>Rendering</b></td><td>Mailgun Inspect, Email Preview API (v2)</td><td>Renders the submitted HTML across 34 clients by default, up to 50, from a fixed client list enforced on the proxy</td></tr>
         <tr><td><b>Auth to Mailgun</b></td><td>HTTP Basic auth, read-only Inspect API key</td><td>Added by the proxy only, never sent to the browser</td></tr>
         <tr><td><b>Source and release</b></td><td>Private GitHub repo <a href="https://github.com/adityanmol/Proofly" target="_blank" rel="noopener"><code class="k">adityanmol/Proofly</code></a>, <code class="k">main</code></td><td>Single source of truth; a push to <code class="k">main</code> ships to all users</td></tr>
-        <tr><td><b>Config</b></td><td>Cloud Run environment settings</td><td>Mailgun key, Mailgun inbox address, signing secret</td></tr>
+        <tr><td><b>Config</b></td><td>Cloud Run environment settings</td><td>Mailgun key, signing secret, read-only GitHub token, Mailgun inbox address (fallback flow only)</td></tr>
       </tbody>
     </table></div>
     <p class="note"><a href="https://documentation.mailgun.com/docs/inspect/api-reference/openapi-final/email-preview" target="_blank" rel="noopener">Mailgun Inspect API reference</a></p>
   </section>
 
   <section class="sec" id="how-it-works" aria-labelledby="h-h">
-    <div class="sec-head"><div class="eyebrow"><span class="no">03</span> How a proof flows</div><h2 id="h-h">Release path and the 10-step proof flow</h2><p>Press play to walk through it, or click any box to jump to that step.</p></div>
+    <div class="sec-head"><div class="eyebrow"><span class="no">03</span> How a proof flows</div><h2 id="h-h">Release path and the 10-step proof flow (v2.0.0)</h2><p>Press play to walk through it, or click any box to jump to that step.</p></div>
     <div class="flow">
       <div class="controls">
         <button class="btn primary" id="play" type="button" aria-pressed="false">Pause</button>
@@ -278,33 +282,33 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
   <section class="sec" id="components" aria-labelledby="co-h">
     <div class="sec-head"><div class="eyebrow"><span class="no">04</span> Components</div><h2 id="co-h">What each component does</h2></div>
     <div class="comp">
-      <div class="card"><div class="num">01</div><h3>Userscript (browser)</h3><p>Matches IO email editor and launch URLs (<code class="k">/email/{id}/launch</code>). It adds the Proofly CTA and results panel, fills IO's test-send form with the Mailgun inbox address, ticks <b>Authorized to send</b> and submits. It then asks the proxy for the matching Mailgun test and shows the email proofs it gets back.</p></div>
+      <div class="card"><div class="num">01</div><h3>Userscript (browser)</h3><p>Runs on IO's email Design step. It adds the Proofly button, the client picker and the results panel. It picks a random customer from the campaign's segment (falling back to the test profile), takes the final HTML from IO's own preview call and sends it to the proxy, then shows the email proofs it gets back. The user never opens the Recipients step.</p></div>
       <div class="card"><div class="num">02</div><h3>Cloud Run proxy</h3><p>A small stateless HTTPS service with three jobs:</p>
-        <ul class="b"><li>Forward Mailgun Inspect calls (find the test, read its client results, trigger a re-render), adding the API key server-side.</li><li>Serve the latest userscript, pulled from the repo's <code class="k">main</code> branch.</li><li>Serve Public Preview pages, using the signing secret so links cannot be guessed or forged.</li></ul></div>
-      <div class="card"><div class="num">03</div><h3>Mailgun Inspect</h3><p>The Mailgun inbox receives IO's test email; the preview test is created only once the proxy's API request is validated. Each client that renders an email proof uses one preview credit, and clients can be refreshed without using extra credits (<a href="https://help.mailgun.com/hc/en-us/articles/4417647608475-What-Counts-as-an-Email-Preview-Credit" target="_blank" rel="noopener">Mailgun help</a>).</p></div>
-      <div class="card"><div class="num">04</div><h3>InsiderOne</h3><p>Unchanged. Proofly uses IO's standard test-send feature, so no IO backend access or API key is needed.</p></div>
+        <ul class="b"><li>Submit the HTML to Mailgun Inspect, read the client results and trigger re-renders, adding the API key server-side. Every read needs that test's signed token.</li><li>Serve the latest userscript, pulled from the repo's <code class="k">main</code> branch.</li><li>Serve Public Preview pages, using the signing secret so links cannot be guessed or forged.</li></ul></div>
+      <div class="card"><div class="num">03</div><h3>Mailgun Inspect</h3><p>The Email Preview API takes the HTML and returns a test ID at creation; no email or shared inbox is involved. Each client that renders an email proof uses one preview credit, and clients can be refreshed without using extra credits (<a href="https://help.mailgun.com/hc/en-us/articles/4417647608475-What-Counts-as-an-Email-Preview-Credit" target="_blank" rel="noopener">Mailgun help</a>).</p></div>
+      <div class="card"><div class="num">04</div><h3>InsiderOne</h3><p>Unchanged. Proofly reads the HTML from IO's own internal preview call, so no IO backend access, API key or server-side rendering is needed. If IO changes that call, Proofly needs an update.</p></div>
     </div>
   </section>
 
   <section class="sec" id="proof-matching" aria-labelledby="pm-h">
-    <div class="sec-head"><div class="eyebrow"><span class="no">05</span> Proof matching</div><h2 id="pm-h">A subject line tag keeps every proof with its owner</h2><p>Proofly tags each proof's subject line so every user sees only their own email proofs.</p></div>
+    <div class="sec-head"><div class="eyebrow"><span class="no">05</span> Proof matching</div><h2 id="pm-h">Each test has its own ID</h2><p>Since v2.0.0, Mailgun returns a test ID when Proofly creates a test, so every user sees only their own email proofs without any subject line tag.</p></div>
     <div class="why">
-      <div class="card"><div class="tag">Why a real email</div><p>IO cannot pass the final rendered HTML, so Proofly cannot submit HTML to Mailgun directly. A real test email sent by IO is the only way to get a true render.</p></div>
-      <div class="card"><div class="tag">Why a tag</div><p>Every test email lands in the same shared Mailgun inbox. Without an identifier, Proofly could pick up the wrong test and show one user another user's proof.</p></div>
-      <div class="card"><div class="tag">How it works</div><p>Before IO sends the test, Proofly appends a unique tag to the subject line. The proxy looks up the Mailgun test carrying that tag, tying each proof to the request that created it.</p></div>
+      <div class="card"><div class="tag">Why IO's HTML</div><p>IO's own preview already produces the final HTML with Liquid resolved, including personalization and recommendation blocks. Sending that HTML gives a true render without a test send.</p></div>
+      <div class="card"><div class="tag">Why no tag</div><p>The test ID comes back at creation and the proxy signs a token for that one ID. No shared inbox means no risk of picking up another user's test.</p></div>
+      <div class="card"><div class="tag">Who it renders as</div><p>A random customer from the campaign's segment. If the segment is empty, Proofly falls back to the test profile.</p></div>
     </div>
-    <div class="callout"><h3>Planned: direct submission via the Mailgun Email Preview API</h3><p class="note">Replace the email-in workflow with direct submission via <code class="k">POST /v2/preview/tests</code>. Each test's ID is returned at creation, so subject tagging and test-send automation are no longer needed. Liquid templates will require InsiderOne server-side rendering.</p></div>
+    <div class="callout"><h3>Previous approach (v1.0 to v1.6): subject line tags</h3><p class="note">IO could not pass rendered HTML to the earlier builds, so Proofly appended a unique tag to the subject line, ticked Authorized to send and had IO send a real test email to a shared Mailgun inbox. The proxy found the Mailgun test carrying that tag. This email flow remains in the code only as a fallback.</p></div>
   </section>
 
   <section class="sec" id="distribution" aria-labelledby="d-h">
     <div class="sec-head"><div class="eyebrow"><span class="no">06</span> Distribution</div><h2 id="d-h">A push to main is a release</h2><p>Users install the userscript once from a URL on the Cloud Run proxy. The proxy fetches the current script from the private repo, so the repo stays private and no GitHub token sits in anyone's browser.</p></div>
     <div class="card">
       <ol class="steps">
-        <li><b>Merge and bump the version</b><span>Merge changes to <code class="k">main</code> and bump <code class="k">@version</code>.</span></li>
+        <li><b>Test, then merge and bump the version</b><span>Changes go from <code class="k">staging</code> to <code class="k">pre-prod</code> (its own install and proxy) and only then to <code class="k">main</code>, with <code class="k">@version</code> bumped. Stable releases are tagged (current <code class="k">stable-v2.0.0</code>) as rollback points.</span></li>
         <li><b>The proxy serves the new script</b><span>The next fetch of <code class="k">proofly.user.js</code> returns the new version.</span></li>
         <li><b>Every user updates</b><span>Tampermonkey picks it up on its next update check, or immediately via Check for userscript updates.</span></li>
       </ol>
-      <p class="note">The repo moved from the Bluecore GitHub org to <a href="https://github.com/adityanmol/Proofly" target="_blank" rel="noopener"><code class="k">adityanmol/Proofly</code></a> because the org required admin approval for an access token.</p>
+      <p class="note">The repo moved from the Bluecore GitHub org to <a href="https://github.com/adityanmol/Proofly" target="_blank" rel="noopener"><code class="k">adityanmol/Proofly</code></a> because the org required admin approval for an access token. The install page now lives in BlueOne, under <code class="k">tools/proofly/installation</code>.</p>
     </div>
   </section>
 
@@ -314,13 +318,17 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
       <thead><tr><th>Secret</th><th>Where it lives</th><th>Exposure</th></tr></thead>
       <tbody>
         <tr><td>Mailgun Inspect API key (read-only)</td><td>Cloud Run environment setting</td><td><span class="pill">GCP project viewers</span></td></tr>
-        <tr><td>Mailgun inbox address</td><td>Cloud Run environment setting</td><td><span class="pill">GCP project viewers</span></td></tr>
-        <tr><td>Signing secret (Public Preview links)</td><td>Cloud Run environment setting</td><td><span class="pill">GCP project viewers</span></td></tr>
-      </tbody>
+        <tr><td>Signing secret (all tokens and Public Preview links)</td><td>Cloud Run environment setting</td><td><span class="pill">GCP project viewers</span></td></tr>
+        <tr><td>Test token (one test, 8 hours)</td><td>Browser memory</td><td><span class="pill">The user who ran the test</span></td></tr>
+        <tr><td>Signed image link (one screenshot, 5 minutes)</td><td>Browser, inside the panel</td><td><span class="pill">The user who ran the test</span></td></tr>
+        <tr><td>GitHub token (read-only, to pull the script)</td><td>Cloud Run environment setting</td><td><span class="pill">GCP project viewers</span></td></tr>
+        <tr><td>Mailgun inbox address (fallback flow only)</td><td>Cloud Run environment setting</td><td><span class="pill">GCP project viewers</span></td></tr>
+              </tbody>
     </table></div>
     <ul class="b">
       <li><b>Decision on record:</b> secrets stay as plain Cloud Run settings rather than Secret Manager, accepted because the service is team-only. Moving them to Secret Manager is a small change if Proofly goes wider.</li>
-      <li>Proofly ticks IO's <b>Authorized to send</b> box for every user. This is the intended way to send tests to the Mailgun inbox, and it only ever sends to that address.</li>
+      <li><b>Limits on the key:</b> the proxy has no endpoint that lists tests or takes an arbitrary test ID, checks IDs against strict patterns, renders only clients from its fixed list (34 default, 50 max) and caps usage (60 new previews an hour per IP, 400 Mailgun tests a day across all users).</li>
+      <li><b>Changed in v2.0.0:</b> the default flow no longer ticks IO's Authorized to send box or sends a test email. Earlier versions did, and only ever to the Mailgun inbox.</li>
     </ul>
   </section>
 
@@ -329,18 +337,35 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
     <div class="tablewrap"><table>
       <thead><tr><th>Risk</th><th>Impact</th><th>Mitigation</th></tr></thead>
       <tbody>
-        <tr><td>IO changes its editor or launch-screen markup</td><td>CTA or test-send automation breaks</td><td>Fix selectors and push to <code class="k">main</code>; all users update automatically</td></tr>
+        <tr><td>IO changes its Design step markup or its internal preview call</td><td>Button or HTML capture breaks</td><td>Fix selectors and push to <code class="k">main</code>; all users update automatically</td></tr>
         <tr><td>Mailgun preview credits run out</td><td>Overage at $0.09 per client render</td><td>Track usage in Mailgun; prefer re-render (free) over new proofs</td></tr>
         <tr><td>Single maintainer, personal repo</td><td>Bus factor of one</td><td>Move the repo back to the org once a token is approved; document a runbook</td></tr>
         <tr><td>Secrets in plain Cloud Run settings</td><td>Visible to project viewers</td><td>Restrict project access, or move to Secret Manager</td></tr>
+        <tr><td>Open proxy URL and a shared proxy token (not yet rotated)</td><td>Anyone with both could spend preview credits, up to the caps; they still cannot get the key</td><td>Rate and daily caps on the proxy; rotate the token and move to per-user authentication before a wider rollout</td></tr>
         <tr><td>Mailgun Inspect API changes</td><td>Proofs stop loading</td><td>Pin to the v2 API; the Mailgun web login scrape remains a backup path</td></tr>
       </tbody>
     </table></div>
     <p class="note">Cloud Run scales to zero when idle, so hosting cost is effectively nil at team usage.</p>
   </section>
 
+  <section class="sec" id="history" aria-labelledby="rh-h">
+    <div class="sec-head"><div class="eyebrow"><span class="no">09</span> Release history</div><h2 id="rh-h">How the architecture got here</h2><p>Older context for the team. The full per-version record is in the git history of <code class="k">adityanmol/Proofly</code>.</p></div>
+    <div class="tablewrap"><table class="rel">
+      <thead><tr><th>Version</th><th>When</th><th>Technical change</th></tr></thead>
+      <tbody>
+        <tr class="cur"><td>v2.0.0 (current)</td><td>Dec 2026</td><td>Direct preview: IO's rendered HTML goes to <code class="k">POST /v2/preview/tests</code>; test ID returned at creation; no test send, shared inbox or subject tags. Client picker backed by a fixed list on the proxy (34 default, 50 max). Tag <code class="k">stable-v2.0.0</code>.</td></tr>
+        <tr><td>v1.5.0 to v1.8.3</td><td>17 Nov to Dec 2026</td><td>A few iterations on the user experience and the release pipeline: pre-prod environment (own branch, Cloud Run service and Mailgun inbox, distinct PRE button), CTA injection scoped to the email Design step, and the direct preview flow and client picker built on the <code class="k">direct-preview</code> branch and validated on pre-prod. Stable rollback tags: <code class="k">stable-v1.6.1</code>, <code class="k">stable-v1.8.3</code>.</td></tr>
+        <tr><td>v1.4.1 to v1.4.6</td><td>16 to 17 Nov 2026</td><td>Per-run subject markers, Launch and Save guard while a subject is tagged, Liquid-off subject support, image link renewal.</td></tr>
+        <tr><td>v1.3.0 to v1.4.0</td><td>11 Nov 2026</td><td>Signed Public Preview URL; single-proof re-render through Mailgun reprocess.</td></tr>
+        <tr><td>v1.1.0 to v1.2.6</td><td>4 to 11 Nov 2026</td><td>Hardening after the v1.0.3 security review; same-subject lock; IO login gate; secrets kept as plain Cloud Run settings; auto-send with a Mailgun-only recipient guard.</td></tr>
+        <tr><td>v1.0.0 to v1.0.3</td><td>28 Oct 2026</td><td>First release: userscript, Cloud Run proxy and Mailgun Inspect, with the email-in flow.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout"><h3>Summary of the previous version (v1.6)</h3><p class="note">Ten steps across the same three systems: the user clicked Proofly on the editor or launch screen, Proofly tagged the subject and ticked Authorized to send, IO emailed the test to the shared Mailgun inbox, the proxy found the tagged test and returned ~50+ client proofs. The release path, proxy, key handling and Public Preview pages were the same as today.</p></div>
+  </section>
+
   <footer>
-    <span>Proofly v1.6.0 · Technical documentation</span>
+    <span>Proofly v2.0.0 · Technical documentation</span>
     <a href="overview.html" target="_blank" rel="noopener">Proofly: Overview</a>
     <a href="demos/proofly-demo.html" target="_blank" rel="noopener">v1 intro demo</a>
     <a href="demos/proofly-v1.4-demo.html" target="_blank" rel="noopener">v1.4 demo</a>
@@ -355,13 +380,13 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
     R1:[cm,rr,'GitHub repo, main','git push = new release'],
     R2:[cp,rr,'Proxy serves script','proofly.user.js'],
     R3:[cb,rr,'Tampermonkey installs','auto-updates every user'],
-    1:[cb,r1,'1. User clicks Proofly','IO editor or launch screen'],
-    2:[cb,r2,'2. IO sends test email','subject tagged, authorized'],
-    3:[cb,r3,'3. Userscript asks proxy',"for this proof's results"],
-    4:[cp,r3,'4. Proxy adds API key','calls Mailgun Inspect API'],
-    5:[cm,r3,'5. Preview test created','after request is validated'],
+    1:[cb,r1,'1. User clicks Proofly','email Design step, picks clients'],
+    2:[cb,r2,'2. Get IO rendered HTML','segment customer, Liquid resolved'],
+    3:[cb,r3,'3. HTML sent to proxy','with the chosen clients'],
+    4:[cp,r3,'4. Proxy adds API key','POST /v2/preview/tests'],
+    5:[cm,r3,'5. Preview test created','test ID returned'],
     6:[cm,r4,'6. Email proofs ready','one credit per client render'],
-    7:[cp,r4,'7. Results passed back','key never leaves the server'],
+    7:[cp,r4,'7. Results passed back','signed tokens, never the key'],
     8:[cb,r4,'8. Renders shown in IO','Proofly panel, per client'],
     9:[cb,r5,'9. Share or re-render','Public Preview URL, refresh'],
     10:[cp,r5,'10. Public Preview page','signed link for reviewers']
@@ -371,7 +396,6 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
     R2:'M'+(cm-h)+' '+rr+'H'+(cp+h),
     R3:'M'+(cp-h)+' '+rr+'H'+(cb+h),
     2:'M'+cb+' '+(r1+v)+'V'+(r2-v),
-    e:'M'+(cb+h)+' '+r2+'H'+cm+'V'+(r3-v),
     3:'M'+cb+' '+(r2+v)+'V'+(r3-v),
     4:'M'+(cb+h)+' '+r3+'H'+(cp-h),
     5:'M'+(cp+h)+' '+r3+'H'+(cm-h),
@@ -385,15 +409,15 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
     {k:'R1',p:[],t:'A release is a git push',d:'A push to the main branch of the Proofly GitHub repo is a new release.'},
     {k:'R2',p:['R2'],t:'The proxy serves the script',d:'The Cloud Run proxy pulls the latest proofly.user.js from main, so the repo stays private.'},
     {k:'R3',p:['R3'],t:'Every user updates automatically',d:'Tampermonkey checks the script URL and installs the new version for each user.'},
-    {k:1,p:[],t:'User clicks Proofly',d:'In the IO email editor or launch screen, the user clicks Preview with Proofly.'},
-    {k:2,p:['2','e'],t:'IO sends a tagged test email',d:'Proofly tags the subject line, ticks Authorized to send, and IO sends a real test email to the Mailgun inbox.'},
-    {k:3,p:['3'],t:'Userscript asks the proxy',d:'The userscript asks the Cloud Run proxy for the results of this tagged proof.'},
-    {k:4,p:['4'],t:'Proxy adds the API key',d:'The proxy adds the Mailgun key server-side and calls the Mailgun Inspect API.'},
-    {k:5,p:['5'],t:'Preview test created',d:'Mailgun validates the request and creates the preview test for the tagged email.'},
+    {k:1,p:[],t:'User clicks Proofly',d:'On the IO email Design step, the user clicks Preview with Proofly and keeps the default 34 clients or picks up to 50.'},
+    {k:2,p:['2'],t:'Proofly gets the rendered HTML',d:'Proofly picks a random customer from the campaign segment (or the test profile if none is found) and takes the final HTML from IO\'s own preview, with Liquid resolved. No test email is sent.'},
+    {k:3,p:['3'],t:'HTML sent to the proxy',d:'The userscript sends the HTML and the chosen client list to the Cloud Run proxy.'},
+    {k:4,p:['4'],t:'Proxy adds the API key',d:'The proxy checks the client list against its fixed list, adds the Mailgun key server-side and calls POST /v2/preview/tests.'},
+    {k:5,p:['5'],t:'Preview test created',d:'Mailgun creates the preview test and returns its test ID, which ties the proofs to this request.'},
     {k:6,p:['6'],t:'Email proofs ready',d:'Each email client renders an email proof. Each render uses one preview credit.'},
-    {k:7,p:['7'],t:'Results passed back',d:'The proxy returns the email proofs to the browser. The key never leaves the server.'},
+    {k:7,p:['7'],t:'Results passed back',d:'The proxy returns the proofs with a test token (8 hours) and signed image links (5 minutes). The key never leaves the server.'},
     {k:8,p:['8'],t:'Renders shown in IO',d:'The Proofly panel inside IO shows every client render.'},
-    {k:9,p:['9'],t:'Share or re-render',d:'Copy the Public Preview URL, or refresh a single proof without a new send.'},
+    {k:9,p:['9'],t:'Share or re-render',d:'Copy the Public Preview URL, or refresh a single proof without a new test.'},
     {k:10,p:['10'],t:'Public Preview page',d:'Reviewers open a signed link to the renders, with no IO login needed.'}
   ];
   var NS='http://www.w3.org/2000/svg',svg=document.getElementById('flow');
@@ -409,7 +433,6 @@ code.k{font:500 13px var(--mono);background:var(--lane);padding:2px 6px;border-r
   });
   var pe={};
   Object.keys(paths).forEach(function(k){var p=el('path',{class:'cn',d:paths[k],'marker-end':'url(#ar)'});pe[k]=p;svg.appendChild(p)});
-  svg.appendChild(el('text',{class:'elabel',x:cp,y:r2-8,'text-anchor':'middle'},'real email to Mailgun inbox'));
   var be={};
   Object.keys(boxes).forEach(function(k){var b=boxes[k];var g=el('g',{class:'bx',tabindex:'0',role:'button','aria-label':b[2]});
     g.appendChild(el('rect',{x:b[0]-h,y:b[1]-v,width:W,height:H,rx:8}));

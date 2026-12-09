@@ -55,17 +55,18 @@
     <h2>2. Install ProofSet</h2>
     <div class="install">
       <div class="opt">
-        <a class="btn prod" href="https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js">Install ProofSet</a>
+        <a class="btn prod" href="https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js">Install ProofSet</a>
         <span class="ver" id="verProd">Latest stable release</span>
         <p class="note">For everyone. "ProofSet" button in the email editor footer.</p>
       </div>
       <div class="opt">
-        <a class="btn pre" href="https://raw.githubusercontent.com/TriggerMail/BlueOne/proofset-preprod/tools/proofset/ProofSet.preprod.user.js">Install ProofSet (pre-prod)</a>
+        <a class="btn pre" href="https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset-preprod.user.js">Install ProofSet (pre-prod)</a>
         <span class="ver" id="verPre">Testing channel</span>
         <p class="note">Only if you were asked to test new changes. Dashed button with a PRE badge.</p>
       </div>
     </div>
     <p class="note" style="margin-top:14px">Tampermonkey opens an install page: click <b>Install</b> (or <b>Reinstall</b> / <b>Update</b> if you already have ProofSet). Production and pre-prod install side by side and never replace each other.</p>
+    <p class="note"><b>Installed ProofSet from an older GitHub link</b> (raw.githubusercontent.com)? Click the same button above and choose <b>Update</b> / <b>Reinstall</b>: it replaces the old copy in place, settings included. If you do nothing, ProofSet moves itself over on its next update.</p>
   </section>
 
   <section class="card">
@@ -87,11 +88,13 @@
   <footer>ProofSet is part of <a href="../../../docs/">BlueOne</a>, built by the Bluecore CAM team for the InsiderOne migration. <a href="../docs/overview.html">Read the ProofSet overview</a>.</footer>
 </main>
 <script>
-  fetch("../versions.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
-    if (!v) return;
-    if (v.prod) document.getElementById("verProd").textContent = "Version " + v.prod;
-    if (v.preprod) document.getElementById("verPre").textContent = "Version " + v.preprod + " (testing)";
-  }).catch(function () {});
+  // The version each install link serves, read from its small .meta.js file.
+  [["proofset.meta.js", "verProd", ""], ["proofset-preprod.meta.js", "verPre", " (testing)"]].forEach(function (c) {
+    fetch(c[0], { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+      var m = t.match(/@version\s+([0-9.]+)/);
+      if (m) document.getElementById(c[1]).textContent = "Version " + m[1] + c[2];
+    }).catch(function () {});
+  });
 </script>
 </body>
 </html>

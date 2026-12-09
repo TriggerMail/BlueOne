@@ -53,7 +53,7 @@ Proofly's branches only ever change files in `tools/proofly/`, so merging them i
 | `proofly-staging` | development only | none |
 | `proofly-preprod` | Proofly (pre-prod), amber PRE button | `https://triggermail.github.io/BlueOne/tools/proofly/installation/proofly-preprod.user.js` |
 | `main` | Proofly (prod), blue button | `https://triggermail.github.io/BlueOne/tools/proofly/installation/proofly.user.js` |
-| `proofly-eoa` | experiment: IO's native Spam Test (Email on Acid). Never merge unless decided. | none |
+| `proofly-eoa` | experiment: IO's native Spam Test (Email on Acid). Never merge unless decided. | `https://triggermail.github.io/BlueOne/tools/proofly/installation/proofly-eoa.user.js` (loader; the code is a minified bundle pulled by `@require` and checked by SHA-256, built by `installation/build-eoa.mjs`) |
 
 Flow: `proofly-staging` -> `proofly-preprod` (test) -> `main`. A release is: bump `@version` in `proofly.user.js`, push the branch.
 

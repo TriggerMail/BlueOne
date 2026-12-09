@@ -1,3 +1,11 @@
 .DS_Store
 node_modules/
 *.log
+
+# Videos are never committed. Demo videos live on Google Drive and are linked from the docs.
+*.mp4
+*.mov
+*.m4v
+*.webm
+*.avi
+*.mkv
