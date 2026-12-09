@@ -2,8 +2,10 @@
 #
 # The site is this repo's main branch as-is, plus the Proofly install files, built from
 # tools/proofly/proofly.user.js in this repo (prod from branch main, pre-prod from branch
-# proofly-preprod, EOA loader + bundle from branch proofly-eoa). Runs on every push to main, every 15 minutes (so a push to
-# proofly-preprod reaches the site by itself), and on demand (Actions > Pages > Run workflow).
+# proofly-preprod, EOA loader + bundle from branch proofly-eoa), and the ProofSet install files
+# (loader + bundle; prod from main, pre-prod from proofset-preprod). Runs on every push to main,
+# every 15 minutes (so a push to proofly-preprod or proofset-preprod reaches the site by itself),
+# and on demand (Actions > Pages > Run workflow).
 #
 # One-time setup (repo admin):
 #   1. Settings > Pages > Build and deployment > Source: GitHub Actions
@@ -66,18 +68,36 @@ jobs:
           node tools/proofly/installation/build-eoa.mjs _site/tools/proofly/installation
           rm -f node_modules
 
+      # ProofSet (prod from main, pre-prod from proofset-preprod): a small loader userscript plus a
+      # minified bundle that Tampermonkey loads with @require and checks by SHA-256. Kept apart from
+      # Proofly: its own terser install and its own error file, and it can never fail the job before
+      # the publish. A channel that fails to build keeps the copy already published and is flagged.
+      - name: Build ProofSet install files
+        continue-on-error: true   # never blocks Proofly or the publish
+        env:
+          ERRORS_FILE: ${{ runner.temp }}/proofset-build-errors.txt
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/terser-proofset" terser@5 \
+            || echo "proofset: could not install terser" >> "$ERRORS_FILE"
+          ln -sfn "$RUNNER_TEMP/terser-proofset/node_modules" node_modules
+          node tools/proofset/installation/build-loader.mjs _site/tools/proofset/installation \
+            || echo "proofset: build-loader.mjs crashed" >> "$ERRORS_FILE"
+          rm -f node_modules
+
       - name: Anything new?
         id: diff
         run: |
-          base="https://triggermail.github.io/BlueOne/tools/proofly/installation"
+          base="https://triggermail.github.io/BlueOne"
           changed=no
-          for f in proofly.user.js proofly-preprod.user.js proofly-eoa.user.js; do
-            [ -f "_site/tools/proofly/installation/$f" ] || continue
+          for f in tools/proofly/installation/proofly.user.js tools/proofly/installation/proofly-preprod.user.js \
+                   tools/proofly/installation/proofly-eoa.user.js \
+                   tools/proofset/installation/proofset.user.js tools/proofset/installation/proofset-preprod.user.js; do
+            [ -f "_site/$f" ] || continue
             live="$(curl -fsSL "$base/$f" | sha256sum | cut -d' ' -f1 || true)"
-            new="$(sha256sum "_site/tools/proofly/installation/$f" | cut -d' ' -f1)"
+            new="$(sha256sum "_site/$f" | cut -d' ' -f1)"
             [ "$live" = "$new" ] || changed=yes
           done
-          # Scheduled runs only publish when a Proofly file changed; pushes and manual runs always do.
+          # Scheduled runs only publish when a Proofly or ProofSet install file changed; pushes and manual runs always do.
           if [ "${{ github.event_name }}" != "schedule" ]; then changed=yes; fi
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
           echo "Publish: $changed"
@@ -109,5 +129,15 @@ jobs:
           if [ -f "$RUNNER_TEMP/proofly-build-errors.txt" ]; then
             cat "$RUNNER_TEMP/proofly-build-errors.txt"
             echo "::error::Proofly install files could not be fully rebuilt (see above). GitHub emails you about this failed run."
+            exit 1
+          fi
+
+      # Runs after Proofly's report (and even if that one failed), so each tool's problems show on their own.
+      - name: Report ProofSet build problems
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/proofset-build-errors.txt" ]; then
+            cat "$RUNNER_TEMP/proofset-build-errors.txt"
+            echo "::error::ProofSet install files could not be fully rebuilt (see above). GitHub emails you about this failed run."
             exit 1
           fi
