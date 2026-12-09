@@ -6,7 +6,7 @@ Bluecore shows proofs of a campaign for several customers from its audience on t
 
 ProofSet is a separate project from Proofly (email client rendering). The two may be combined later.
 
-Current stable version: **1.2.0** (= pre-prod 1.2.16). Pre-prod: 1.2.16.
+Current stable version: **1.3.0** (= pre-prod 1.2.31). Pre-prod: 1.2.31.
 
 ## Install
 
@@ -75,8 +75,10 @@ If the repository is private, the raw link only works for people with access; in
 
 - Masked email (e.g. `j***@gmail.com`, linked to the customer's IO profile) and the rendered size in KB
 - Subject line as resolved for that customer
-- **Design** tag: *Unique* when no other customer in the sample sees this exact email, or *Shared by N* when N customers see the same email (same visible text, images and link destinations). Per-customer tracking, such as link query params (`srccode`, `promotion`) and tracking pixels, is ignored. The summary line shows how many distinct designs the sample produced, and warns when every customer sees the same design.
-- **Sort by design** control above the proofs: *Unique first* or *Similar together*, with the active one highlighted.
+- **Design** badge: every distinct email in the sample gets a letter and colour, shown as the letter plus its count (**(A) 3 proofs**; single-proof designs in grey), so proofs with the same badge show the same email (same visible text and images). Link destinations are not compared, since they differ for every customer; email addresses in the text count as one placeholder; image query params and tracking pixels are ignored. A is the design with the most proofs; letters stay the same when more proofs are loaded. The badge tooltip compares each design with Design A ("Some text differs", "Some images differ"; images count as different only when the picture differs, not just the file name) and says when only the email address changes between a design's proofs. Hovering a card outlines every proof with the same design.
+- **Proof order:** proofs are ordered by design, Design A first, then B, C, ... (single-proof designs included; failed proofs last). When rendering finishes, the cards glide into this order with a short lift, glow and sparkle (skipped with reduced motion).
+- **Design** dropdown on the right of the header: "All designs" or one design ("Design A (5 proofs)"). More than 8 designs: options for designs shared by 2+ proofs plus one option for the rest ("C, D, F +6 · 1 proof each"). Hidden when the sample has only one design. The header shows "N proofs · M designs" (or "every proof is different").
+- Audience size: the top line reads "Here's a sample of what your ~1.2M customers in <segment> will receive", and the footer "Showing 8 of ~1.2M". Static segments show the exact count; dynamic segments show IO's own estimated audience (marked "~", full figure on hover).
 - Flags: Gmail clipping (over 102 KB), close to the clip limit, unrendered Liquid left in the output, render errors
 - The rendered email, scaled to the card width. Click a card to open its proof popup: customer (linked to their IO profile), size and design tag in the header, Desktop / Mobile and "Open in new tab" icons, and a slider (buttons or Left / Right keys) through all proofs; the subject and preheader sit just above the email. The email shows at its built width (scrolls sideways only if wider than 700px); close with X, Esc or clicking outside.
 - **View in browser** inside the full-size view opens that customer's proof in a new tab. IO's real view-in-browser page (`<%ins_view_in_browser%>`) only exists after an email is sent, so previews cannot link to it.
