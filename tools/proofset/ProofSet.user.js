@@ -548,8 +548,8 @@
   /* ---------------- design comparison ---------------- */
 
   // Two proofs count as the same design when what the customer SEES is the same:
-  // visible text, visible images and link destinations. Per-customer tracking is ignored:
-  // query strings / fragments on links and images, and tracking pixels (tiny or hidden images,
+  // visible text (email addresses treated as one placeholder) and visible images. Link destinations are
+  // not compared. Per-customer tracking is ignored: query strings / fragments on images, and tracking pixels (tiny or hidden images,
   // or hosts that look like trackers). Raw HTML always differs because of tracking codes
   // such as srccode / promotion params and pixel URLs carrying the partner code.
   const TRACKER_HOST = /(^|\.)(pxl|pixel|trk|track|tracking|open|beacon|mon-trk)[.-]|mon-trk\.com|doubleclick|google-analytics/i;
@@ -587,22 +587,27 @@
     neutralCache.set(html, out);
     return out;
   }
-  // What the customer sees: visible text, images and link destinations (tracking stripped), plus the
-  // raw link and image URLs, used to count "link variants" inside one design.
+  // What makes two proofs "the same design": the visible text and the images (tracking stripped).
+  // Link destinations are NOT compared: they differ for every customer (personal tracking, unsubscribe and
+  // view-in-browser links), so they would make every proof unique. Email addresses in the text are
+  // recognised as emails and treated as one placeholder, so "sent to a@x.com" vs "sent to b@y.com" is the
+  // same design. raw = the exact image URLs, used to note image variants inside one design.
   const partsCache = new Map();
+  const EMAIL_IN_TEXT = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
   function designParts(html) {
     if (!html) return null;
     if (partsCache.has(html)) return partsCache.get(html);
     const d = new DOMParser().parseFromString(html, 'text/html');
     d.querySelectorAll('script,style,title,meta,link').forEach((n) => n.remove());
-    const text = (d.body ? d.body.textContent : '').replace(/\s+/g, ' ').trim();
+    const fullText = (d.body ? d.body.textContent : '').replace(/\s+/g, ' ').trim();
+    const emails = fullText.match(EMAIL_IN_TEXT) || [];
+    const text = fullText.replace(EMAIL_IN_TEXT, '[email]');
     const imgEls = [...d.images].filter((i) => !isTrackingImg(i));
-    const linkEls = [...d.querySelectorAll('a[href]')];
     const out = {
       text,
+      emails,
       imgs: imgEls.map((i) => stripUrl(i.getAttribute('src'))),
-      links: linkEls.map((a) => stripUrl(a.getAttribute('href'))),
-      raw: JSON.stringify([imgEls.map((i) => i.getAttribute('src') || ''), linkEls.map((a) => a.getAttribute('href') || '')]),
+      raw: JSON.stringify(imgEls.map((i) => i.getAttribute('src') || '')),
     };
     if (partsCache.size > 200) partsCache.clear();
     partsCache.set(html, out);
@@ -610,7 +615,7 @@
   }
   function designSignature(html) {
     const p = designParts(html);
-    return p ? JSON.stringify([p.text, p.imgs, p.links]) : '';
+    return p ? JSON.stringify([p.text, p.imgs]) : '';
   }
   // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
   const DESIGN_COLORS = ['#0a2ecc', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#a21caf'];
@@ -712,6 +717,19 @@
       m.forEach((x) => take(x.replace(/\D+/g, ' ').trim().split(' ').pop()));
     });
     return w || 600;
+  }
+  // Width a proof is rendered at for its desktop layout. Never below 640px: many templates switch to
+  // their mobile layout at "max-width: 600px", so rendering a 600px template in a 600px frame would show
+  // the mobile version. Cards and popups then scale this desktop render down to fit, like Bluecore.
+  // Also stays above the template's own widest mobile breakpoint (e.g. "max-width: 700px").
+  const DESKTOP_MIN_W = 640;
+  function desktopWidth(html) {
+    let bp = 0;
+    (String(html).match(/@media[^{]*max-width\s*:\s*(\d{3,4})px/gi) || []).forEach((m) => {
+      const n = parseInt(m.replace(/^[\s\S]*max-width\s*:\s*/i, ''), 10);
+      if (n <= 1000 && n > bp) bp = n;
+    });
+    return Math.max(builtWidth(html), DESKTOP_MIN_W, bp ? bp + 20 : 0);
   }
 
   // Natural content size of a same-origin (sandboxed, no scripts) srcdoc iframe.
@@ -1378,7 +1396,7 @@
     // The email: same safe display as the popup (no scripts, trackers neutralized).
     const ifr = el.querySelector('iframe');
     let mode = 'desktop';
-    const builtW = builtWidth(r.html);
+    const builtW = desktopWidth(r.html);
     const natural = { w: builtW, h: 400 };
     const layout = () => {
       if (mode === 'mobile') {
@@ -1913,15 +1931,17 @@
       // Letters go by group size (A = most proofs) and stay put when more proofs are loaded:
       // designs seen before keep their letter, new ones get the next letters.
       const parts = results.map((r) => (r.html ? designParts(r.html) : null));
-      const sigs = parts.map((p) => (p ? JSON.stringify([p.text, p.imgs, p.links]) : ''));
+      const sigs = parts.map((p) => (p ? JSON.stringify([p.text, p.imgs]) : ''));
       const groupSize = {};
       const firstAt = {};
       const variants = {};
+      const emailSets = {}; // the email addresses each proof shows, per design
       sigs.forEach((sg, i) => {
         if (!sg) return;
         groupSize[sg] = (groupSize[sg] || 0) + 1;
         if (!(sg in firstAt)) firstAt[sg] = i;
         (variants[sg] = variants[sg] || new Set()).add(parts[i].raw);
+        (emailSets[sg] = emailSets[sg] || new Set()).add(JSON.stringify(parts[i].emails || []));
       });
       const letters = grid._psLetters || (grid._psLetters = new Map());
       Object.keys(groupSize)
@@ -1934,9 +1954,13 @@
       designs.forEach((d) => { d.letter = designLetter(d.idx); d.color = DESIGN_COLORS[d.idx % DESIGN_COLORS.length]; });
       const proofsWord = (n) => (n === 1 ? '1 proof' : `${n} proofs`);
       designs.forEach((d) => {
-        // Same look, different link or image URLs (tracking codes): worth knowing, so it is noted.
+        // Same design, but worth knowing: the proofs show different email addresses (counted as the same
+        // design on purpose), or their image URLs differ only in tracking codes.
+        const notes = [];
+        if (d.n > 1 && emailSets[d.sg].size > 1) notes.push('Email differs');
         const v = variants[d.sg].size;
-        d.note = d.n > 1 && v > 1 ? `${v} link variants (tracking codes differ)` : '';
+        if (d.n > 1 && v > 1) notes.push(`${v} image variants`);
+        d.note = notes.join(' · ');
       });
       const bySig = new Map(designs.map((d) => [d.sg, d]));
       const rendered = sigs.filter(Boolean).length;
@@ -1953,8 +1977,8 @@
         const note = cards[i].querySelector('.ps-dnote');
         if (d && !view.test) {
           cards[i].style.setProperty('--dc', d.color);
-          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" title="${esc(`Design ${d.letter}: ${d.n} of ${rendered} proofs look like this (same text, images and link destinations; tracking codes ignored). Hover the card to see them.`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
-          note.textContent = d.note;
+          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" title="${esc(`Design ${d.letter}: ${d.n} of ${rendered} proofs look like this (same text and images; email addresses, links and tracking codes ignored).${d.note ? ' ' + d.note + '.' : ''} Hover the card to see them.`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
+          note.textContent = ''; // notes ("Email differs", image variants) live only in the badge tooltip
         } else { ver.innerHTML = ''; note.textContent = ''; }
         if (!cards[i]._psHover) {
           cards[i]._psHover = true;
@@ -1993,7 +2017,8 @@
           const head = document.createElement('div');
           head.className = 'ps-ghead';
           head.hidden = !inFilter(d, filter);
-          head.innerHTML = `<span class="ps-dz" style="--dc:${d.color}"><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>${d.note ? `<span class="n">${esc(d.note)}</span>` : ''}`;
+          head.innerHTML = `<span class="ps-dz" style="--dc:${d.color}"><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>`;
+          head.title = d.note ? `Design ${d.letter} · ${proofsWord(d.n)} · ${d.note}` : '';
           grid.appendChild(head);
           const isOpen = open.has(d.letter);
           mine.forEach((it, k) => { grid.appendChild(it.card); if (k > 0 && !isOpen) it.card.classList.add('ps-stk'); });
@@ -2127,8 +2152,10 @@
       const ifr = document.createElement('iframe');
       // No allow-scripts: email HTML cannot run JS. allow-same-origin lets us measure its size.
       ifr.setAttribute('sandbox', 'allow-same-origin');
-      // Render at real desktop width, then scale down uniformly to the card width (no distortion).
-      let natural = { w: 600, h: 1200 };
+      // Render at the template's real desktop width (so its desktop layout is used, not the mobile
+      // breakpoint), then scale down uniformly to the card width (no distortion).
+      const baseW = desktopWidth(r.html);
+      let natural = { w: baseW, h: 1200 };
       const layout = () => {
         const scale = Math.min(1, (frame.clientWidth || 300) / natural.w);
         ifr.style.width = natural.w + 'px';
@@ -2136,10 +2163,10 @@
         ifr.style.transform = `scale(${scale})`;
         frame.style.height = Math.min(natural.h * scale, CFG.cardMaxHeight) + 'px';
       };
-      ifr.style.width = '600px';
+      ifr.style.width = baseW + 'px';
       ifr.style.height = '1200px';
       frame.appendChild(ifr);
-      watchSize(ifr, (s) => { natural = { w: Math.max(600, s.w), h: s.h }; layout(); });
+      watchSize(ifr, (s) => { natural = { w: Math.min(Math.max(baseW, s.w), 1400), h: s.h }; layout(); });
       try { new ResizeObserver(layout).observe(frame); } catch (e) { /* ignore */ }
       ifr.srcdoc = neutralizeTrackers(r.html);
       layout();
@@ -2243,7 +2270,7 @@
         subj.innerHTML = `<div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}`;
         slide.innerHTML = `<div class="ps-mframe">${phoneWrap('<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe>')}</div>`;
         ifr = slide.querySelector('iframe');
-        builtW = builtWidth(r.html);
+        builtW = desktopWidth(r.html);
         natural = { w: builtW, h: 400 };
         layout();
         const mine = ifr;
