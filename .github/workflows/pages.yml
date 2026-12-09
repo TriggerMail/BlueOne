@@ -51,9 +51,16 @@ jobs:
           touch _site/.nojekyll
 
       - name: Build Proofly install files
+        continue-on-error: true
         env:
           ERRORS_FILE: ${{ runner.temp }}/proofly-build-errors.txt
-        run: node tools/proofly/installation/build.mjs _site/tools/proofly/installation
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/terser-proofly" terser@5 \
+            || echo "proofly: could not install terser" >> "$ERRORS_FILE"
+          ln -sfn "$RUNNER_TEMP/terser-proofly/node_modules" node_modules
+          node tools/proofly/installation/build.mjs _site/tools/proofly/installation \
+            || echo "proofly: build.mjs crashed" >> "$ERRORS_FILE"
+          rm -f node_modules
 
       # Proofly (EOA), branch proofly-eoa: a small loader userscript plus a minified bundle that
       # Tampermonkey loads with @require and checks by SHA-256. A failure here never blocks prod
