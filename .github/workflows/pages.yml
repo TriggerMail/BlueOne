@@ -139,14 +139,14 @@ jobs:
       - if: steps.diff.outputs.changed == 'yes'
         id: deploy_try
         continue-on-error: true
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
       - if: steps.diff.outputs.changed == 'yes' && steps.deploy_try.outcome == 'failure'
         run: python3 -c "import time; time.sleep(60)"
 
       - if: steps.diff.outputs.changed == 'yes' && steps.deploy_try.outcome == 'failure'
         id: deploy_retry
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
       - name: Report Proofly build problems
         run: |
