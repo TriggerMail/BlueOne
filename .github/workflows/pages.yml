@@ -36,7 +36,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy_try.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0   # all branches, so the Proofly build can read proofly-preprod
