@@ -8,8 +8,8 @@
 // @run-at       document-idle
 // @grant        none
 // @homepageURL  https://github.com/TriggerMail/BlueOne/tree/main/tools/io-bulk-domain-allowlist
-// @updateURL    https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js
-// @downloadURL  https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js
+// @updateURL    https://triggermail.github.io/BlueOne/tools/io-bulk-domain-allowlist/installation/io-domain-allowlist-tools.meta.js
+// @downloadURL  https://triggermail.github.io/BlueOne/tools/io-bulk-domain-allowlist/installation/io-domain-allowlist-tools.user.js
 // ==/UserScript==
 /* IO Bulk Domain Allowlist: injects a "Bulk Add" CTA next to "+ Add Domains"
    on Settings > Security, and opens IO's own Add Domains modal pre-filled

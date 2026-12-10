@@ -37,7 +37,7 @@ Chrome extension and Tampermonkey userscript for the InsiderOne (IO) panel.
 
 **Install page:** <https://triggermail.github.io/BlueOne/tools/io-bulk-domain-allowlist/installation/>
 - **Chrome extension:** unzip `dist/io-domain-allowlist-tools-extension.zip` (or use the `extension/` folder directly), open `chrome://extensions`, enable Developer mode, **Load unpacked**, pick the folder.
-- **Userscript:** with Tampermonkey installed, open the install link <https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js> and click **Install**. The script declares `@updateURL`, so Tampermonkey picks up new versions pushed to `main`.
+- **Userscript:** with Tampermonkey installed, open the install link <https://triggermail.github.io/BlueOne/tools/io-bulk-domain-allowlist/installation/io-domain-allowlist-tools.user.js> and click **Install**. It is a small loader: the code comes from a minified bundle on the same Pages site that Tampermonkey downloads with `@require` and checks by SHA-256. The Pages workflow rebuilds it from `main` (`installation/build-loader.mjs`), and Tampermonkey picks up each new `@version`. Installs from the old raw GitHub link move to the loader on their next update.
 
 Reload the IO page after installing or updating.
 
