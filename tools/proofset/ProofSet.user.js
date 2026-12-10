@@ -1,15 +1,15 @@
 // ==UserScript==
 // @name         ProofSet (IO multi-user proofs)
 // @namespace    bluecore.cam.proofset
-// @version      1.2.0
+// @version      1.3.1
 // @description  Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
 // @run-at       document-idle
 // @grant        none
 // @homepageURL  https://github.com/TriggerMail/BlueOne/tree/main/tools/proofset
-// @updateURL    https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js
-// @downloadURL  https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js
+// @updateURL    https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.meta.js
+// @downloadURL  https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js
 // ==/UserScript==
 
 /*
@@ -48,10 +48,11 @@
   const CHANNEL = 'prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.1';
+  // The install file on the BlueOne GitHub Pages site (a small loader; its header carries @version).
   const UPDATE_URL = IS_PROD
-    ? 'https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js'
-    : 'https://raw.githubusercontent.com/TriggerMail/BlueOne/proofset-preprod/tools/proofset/ProofSet.preprod.user.js';
+    ? 'https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js'
+    : 'https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset-preprod.user.js';
 
   const CFG = {
     sampleSize: 8, // proofs per batch; "Load more proofs" adds another batch
@@ -210,7 +211,7 @@
     const all = [];
     for (let page = 1; page <= 20; page++) {
       const { json } = await api(`/segmentation/saved-segments/dynamic-segment?per_page=100&page=${page}`);
-      (json?.data || []).forEach((s) => all.push({ id: s.id, name: s.name }));
+      (json?.data || []).forEach((s) => all.push({ id: s.id, name: s.name, def: s.segments }));
       if (!json?.next_page_url) break;
     }
     return all;
@@ -329,6 +330,46 @@
     return { type, id, name: match ? match.name : `${type} segment ${id}`, source: 'manual' };
   }
 
+  /* ---------------- audience size ---------------- */
+
+  // How many customers the audience holds, for "Showing 8 of N" under the proofs.
+  // Static segments: the count IO returns with the segment's records. Dynamic segments and
+  // "all contacts": IO's own Estimated Audience (POST /segmentation/count-bubble, the request the
+  // segment page makes), so the figure matches what IO shows. Cached for 10 minutes.
+  const sizeCache = new Map();
+  async function countBubble(segment) {
+    const body = { requestType: 'estimated', segment, productType: 'dynamic-segment', journeyId: [], subProduct: [], controlGroupId: [], language: [], customParams: {}, invalidateCache: false };
+    for (let t = 0; t < 12; t++) {
+      const { status, json } = await api('/segmentation/count-bubble', { method: 'POST', body: JSON.stringify(body) });
+      if (status !== 200) return null;
+      if (json?.meta?.status === 'done') { const n = Number(json?.data?.count); return Number.isFinite(n) ? n : null; }
+      await sleep(1500);
+    }
+    return null;
+  }
+  async function audienceSize(aud) {
+    if (!aud) return null;
+    if (aud.type === 'emails') return aud.count ? { n: aud.count, exact: true } : null;
+    const key = aud.type === 'all' ? 'all' : `${aud.type}_${aud.id}`;
+    const hit = sizeCache.get(key);
+    if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit;
+    let res = null;
+    try {
+      if (aud.type === 'all') {
+        const n = await countBubble({ segments: [], mainGroup: { condition: 'and', filter_groups: [{ condition: 'and', event_filters: [], attr_filters: [] }] } });
+        if (n != null) res = { n, exact: false };
+      } else if (aud.type === 'dynamic') {
+        const seg = (await dynamicSegmentList()).find((x) => Number(x.id) === Number(aud.id));
+        let def = seg && seg.def;
+        if (typeof def === 'string') { try { def = JSON.parse(def); } catch (e) { def = null; } }
+        const n = def && def.mainGroup ? await countBubble(def) : null;
+        if (n != null) res = { n, exact: false };
+      }
+    } catch (e) { res = null; }
+    if (res) sizeCache.set(key, { at: Date.now(), ...res });
+    return res || sizeCache.get(key) || null; // static: filled in when the records are read
+  }
+
   /* ---------------- users ---------------- */
 
   async function fetchSegmentContacts(aud) {
@@ -345,7 +386,13 @@
       if (status !== 200) throw new Error(`Segment users request failed (HTTP ${status}).`);
       const contacts = json?.data?.contacts || [];
       const st = json?.meta?.status;
-      if (contacts.length) return contacts;
+      if (contacts.length) {
+        const d = json.data;
+        // Static segments: IO returns the whole list (no "next") with its count, or a page plus totalCount.
+        const total = Number(d.totalCount) || (!d.next && Number(d.count)) || 0;
+        if (aud.type === 'static' && total) sizeCache.set(`static_${aud.id}`, { at: Date.now(), n: total, exact: !!(d.totalCount || !d.next) });
+        return contacts;
+      }
       if (st === 'done' && !primed) {
         // Cache is empty: ask IO to build it once, then keep polling.
         await api(url, { method: 'POST', body: JSON.stringify(body(true)) });
@@ -502,8 +549,8 @@
   /* ---------------- design comparison ---------------- */
 
   // Two proofs count as the same design when what the customer SEES is the same:
-  // visible text, visible images and link destinations. Per-customer tracking is ignored:
-  // query strings / fragments on links and images, and tracking pixels (tiny or hidden images,
+  // visible text (email addresses treated as one placeholder) and visible images. Link destinations are
+  // not compared. Per-customer tracking is ignored: query strings / fragments on images, and tracking pixels (tiny or hidden images,
   // or hosts that look like trackers). Raw HTML always differs because of tracking codes
   // such as srccode / promotion params and pixel URLs carrying the partner code.
   const TRACKER_HOST = /(^|\.)(pxl|pixel|trk|track|tracking|open|beacon|mon-trk)[.-]|mon-trk\.com|doubleclick|google-analytics/i;
@@ -541,15 +588,143 @@
     neutralCache.set(html, out);
     return out;
   }
-  function designSignature(html) {
-    if (!html) return '';
+  // What makes two proofs "the same design": the visible text and the images (tracking stripped).
+  // Link destinations are NOT compared: they differ for every customer (personal tracking, unsubscribe and
+  // view-in-browser links), so they would make every proof unique. Email addresses in the text are
+  // recognised as emails and treated as one placeholder, so "sent to a@x.com" vs "sent to b@y.com" is the
+  // same design.
+  const partsCache = new Map();
+  const EMAIL_IN_TEXT = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
+  function designParts(html) {
+    if (!html) return null;
+    if (partsCache.has(html)) return partsCache.get(html);
     const d = new DOMParser().parseFromString(html, 'text/html');
     d.querySelectorAll('script,style,title,meta,link').forEach((n) => n.remove());
-    const text = (d.body ? d.body.textContent : '').replace(/\s+/g, ' ').trim();
-    const imgs = [...d.images].filter((i) => !isTrackingImg(i)).map((i) => stripUrl(i.getAttribute('src')));
-    const links = [...d.querySelectorAll('a[href]')].map((a) => stripUrl(a.getAttribute('href')));
-    return JSON.stringify([text, imgs, links]);
+    const fullText = (d.body ? d.body.textContent : '').replace(/\s+/g, ' ').trim();
+    const emails = fullText.match(EMAIL_IN_TEXT) || [];
+    const text = fullText.replace(EMAIL_IN_TEXT, '[email]');
+    const imgEls = [...d.images].filter((i) => !isTrackingImg(i));
+    const out = {
+      text,
+      emails,
+      imgs: imgEls.map((i) => stripUrl(i.getAttribute('src'))),
+    };
+    if (partsCache.size > 200) partsCache.clear();
+    partsCache.set(html, out);
+    return out;
   }
+  function designSignature(html) {
+    const p = designParts(html);
+    return p ? JSON.stringify([p.text, p.imgs]) : '';
+  }
+  // True when two image URLs show the same picture (same size, near-identical pixels on a 16x16 sample).
+  // Used only to word the design tooltips: two files with different names can hold the same picture
+  // (e.g. a partner logo saved under each partner's code). Unreadable images count as different.
+  const imgLookCache = new Map();
+  function imgFingerprint(url) {
+    if (imgLookCache.has(url)) return imgLookCache.get(url);
+    const pr = new Promise((resolve) => {
+      const im = new Image();
+      const t = setTimeout(() => resolve(null), 8000);
+      im.crossOrigin = 'anonymous';
+      im.referrerPolicy = 'no-referrer';
+      im.onload = () => {
+        clearTimeout(t);
+        try {
+          const c = document.createElement('canvas');
+          c.width = 16; c.height = 16;
+          const x = c.getContext('2d');
+          x.drawImage(im, 0, 0, 16, 16);
+          resolve({ w: im.naturalWidth, h: im.naturalHeight, px: x.getImageData(0, 0, 16, 16).data });
+        } catch (e) { resolve(null); } // canvas blocked (no CORS): cannot tell
+      };
+      im.onerror = () => { clearTimeout(t); resolve(null); };
+      im.src = url;
+    });
+    if (imgLookCache.size > 300) imgLookCache.clear();
+    imgLookCache.set(url, pr);
+    return pr;
+  }
+  async function imagesLookSame(a, b) {
+    if (a === b) return true;
+    if (!/^https?:\/\//i.test(a) || !/^https?:\/\//i.test(b)) return false;
+    const [fa, fb] = await Promise.all([imgFingerprint(a), imgFingerprint(b)]);
+    if (!fa || !fb || fa.w !== fb.w || fa.h !== fb.h) return false;
+    let diff = 0;
+    for (let i = 0; i < fa.px.length; i++) diff += Math.abs(fa.px[i] - fb.px[i]);
+    return diff / fa.px.length < 2; // average difference under 2 of 255 per channel
+  }
+
+  // After the proofs render, cards glide from where they were to their place in design order (FLIP:
+  // measure, reorder, then animate the difference). Moving cards lift and glow in their design colour,
+  // with a few sparkles where they land. Web Animations only (not CSS transitions, which ProofSet turns
+  // off inside its overlay); skipped when the viewer prefers reduced motion or nothing moved.
+  function magicReorder(cards, reorder) {
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const before = new Map(cards.map((c) => [c, c.getBoundingClientRect()]));
+    reorder();
+    if (reduce || typeof Element.prototype.animate !== 'function') return;
+    let k = 0;
+    cards.forEach((c) => {
+      if (c.classList.contains('ps-off')) return;
+      const a = before.get(c);
+      const b = c.getBoundingClientRect();
+      if (!a || !a.width) return;
+      const dx = a.left - b.left;
+      const dy = a.top - b.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      const col = getComputedStyle(c).getPropertyValue('--dc').trim() || '#0a2ecc';
+      const delay = Math.min(k++ * 90, 800);
+      c.style.zIndex = '3';
+      const anim = c.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(1)`, boxShadow: '0 0 0 0 rgba(0,0,0,0)' },
+        { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 18}px) scale(1.05) rotate(${dx > 0 ? -1.5 : 1.5}deg)`, boxShadow: `0 22px 44px rgba(17,24,39,.22), 0 0 0 2px ${col}, 0 0 28px ${col}`, offset: 0.45 },
+        { transform: 'translate(0, 0) scale(1)', boxShadow: `0 0 0 1px ${col}, 0 0 18px ${col}`, offset: 0.85 },
+        { transform: 'none', boxShadow: '0 0 0 0 rgba(0,0,0,0)' },
+      ], { duration: 1600, delay, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'backwards' });
+      anim.onfinish = anim.oncancel = () => { c.style.zIndex = ''; };
+      setTimeout(() => sparkle(c, col), delay + 1150);
+    });
+  }
+  function sparkle(card, col) {
+    if (!card.isConnected) return;
+    for (let i = 0; i < 6; i++) {
+      const sp = document.createElement('span');
+      sp.textContent = '\u2726';
+      sp.setAttribute('aria-hidden', 'true');
+      sp.style.cssText = `position:absolute;pointer-events:none;z-index:4;font-size:${10 + Math.random() * 10}px;color:${col};`
+        + `left:${10 + Math.random() * 80}%;top:${5 + Math.random() * 40}%;text-shadow:0 0 6px ${col}`;
+      card.appendChild(sp);
+      const ang = Math.random() * Math.PI * 2;
+      sp.animate([
+        { transform: 'translate(0,0) scale(0) rotate(0deg)', opacity: 0 },
+        { transform: `translate(${Math.cos(ang) * 14}px, ${Math.sin(ang) * 14}px) scale(1.2) rotate(90deg)`, opacity: 1, offset: 0.35 },
+        { transform: `translate(${Math.cos(ang) * 30}px, ${Math.sin(ang) * 30 - 10}px) scale(0) rotate(180deg)`, opacity: 0 },
+      ], { duration: 1100 + Math.random() * 400, delay: i * 70, easing: 'ease-out' }).onfinish = () => sp.remove();
+    }
+  }
+
+  // Waiting message on each card while IO renders it, in order and repeating. One timer for all cards;
+  // it stops by itself once no card is waiting.
+  const CARD_WAIT = ['Filling in their details…', 'Personalizing their email…', 'Almost ready…'];
+  let cardWaitTimer = null;
+  function rotateCardWait(root) {
+    if (cardWaitTimer) return;
+    cardWaitTimer = setInterval(() => {
+      const els = root.querySelectorAll('.ps-rot');
+      if (!els.length) { clearInterval(cardWaitTimer); cardWaitTimer = null; return; }
+      els.forEach((el) => {
+        const k = (Number(el.dataset.k) + 1) % CARD_WAIT.length;
+        el.dataset.k = k;
+        el.textContent = CARD_WAIT[k];
+      });
+    }, 1800);
+  }
+
+  // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
+  const DESIGN_COLORS = ['#0a2ecc', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#a21caf'];
+  const designLetter = (i) => (i >= 26 ? String.fromCharCode(65 + Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
+
 
   /* ---------------- view in browser ---------------- */
 
@@ -646,6 +821,19 @@
       m.forEach((x) => take(x.replace(/\D+/g, ' ').trim().split(' ').pop()));
     });
     return w || 600;
+  }
+  // Width a proof is rendered at for its desktop layout. Never below 640px: many templates switch to
+  // their mobile layout at "max-width: 600px", so rendering a 600px template in a 600px frame would show
+  // the mobile version. Cards and popups then scale this desktop render down to fit, like Bluecore.
+  // Also stays above the template's own widest mobile breakpoint (e.g. "max-width: 700px").
+  const DESKTOP_MIN_W = 640;
+  function desktopWidth(html) {
+    let bp = 0;
+    (String(html).match(/@media[^{]*max-width\s*:\s*(\d{3,4})px/gi) || []).forEach((m) => {
+      const n = parseInt(m.replace(/^[\s\S]*max-width\s*:\s*/i, ''), 10);
+      if (n <= 1000 && n > bp) bp = n;
+    });
+    return Math.max(builtWidth(html), DESKTOP_MIN_W, bp ? bp + 20 : 0);
   }
 
   // Natural content size of a same-origin (sandboxed, no scripts) srcdoc iframe.
@@ -754,14 +942,7 @@
   .ps-meta .l2{font-size:12px;color:#6b7280;margin-top:4px}
   .ps-meta .l2 b{color:#111827}
   .ps-sort{display:flex;align-items:center;gap:6px;font-size:12px;color:#656f85;white-space:nowrap}
-  .ps-sort[hidden],.ps-sort-note[hidden]{display:none}
-  .ps-sort-note{font-style:italic}
-  .ps-seg button:disabled{opacity:.45;cursor:not-allowed;background:#fff}
-  .ps-seg{display:inline-flex;border:1px solid #b7c3f7;border-radius:4px;overflow:hidden}
-  .ps-seg button{height:26px;padding:0 10px;border:0;background:#fff;color:#0a2ecc;font-family:inherit;font-size:12px;cursor:pointer}
-  .ps-seg button + button{border-left:1px solid #b7c3f7}
-  .ps-seg button:hover{background:#eef1fd}
-  .ps-seg button.on{background:#0a2ecc;color:#fff}
+  .ps-sort[hidden]{display:none}
   .ps-audpick{position:relative}
   .ps-audbtn{display:inline-flex;align-items:center;gap:6px;max-width:260px;border:0;background:none;padding:0;color:#0a2ecc;font-family:inherit;font-size:13px;cursor:pointer}
   .ps-audbtn .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -809,8 +990,8 @@
   .ps-flag.err{background:#fee2e2;color:#b91c1c}.ps-flag.warn{background:#fef3c7;color:#92400e}.ps-flag.info{background:#e0e7ff;color:#3730a3}.ps-flag.ver{background:#dae1fb;color:#0a2ecc;font-weight:600}
   .ps-ver:empty{display:none}
   .ps-busy{display:flex;flex-direction:column;align-items:center;gap:10px}
-  .ps-stage{font-weight:600;color:#111827}.ps-fun{font-size:13px;color:#6b7280;font-style:italic}
-  .ps-spin{width:28px;height:28px;border:3px solid #dae1fb;border-top-color:#0a2ecc;border-radius:50%;animation:ps-r .8s linear infinite}
+  .ps-stage{font-size:12px;font-weight:600;color:#656f85}.ps-fun{font-size:16px;color:#2c3546;font-style:italic}
+  .ps-spin{width:20px;height:20px;border:2px solid #dae1fb;border-top-color:#0a2ecc;border-radius:50%;animation:ps-r .8s linear infinite}
   .ps-spin.sm{display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:-1px;margin-right:6px}
   @keyframes ps-r{to{transform:rotate(360deg)}}
   .ps-aud input:disabled{background:#f9fafb}
@@ -818,7 +999,16 @@
   .ps-frame iframe{border:0;transform-origin:0 0;pointer-events:none;background:#fff;display:block}
   .ps-frame img{width:100%;display:block}
   .ps-load{padding:40px 12px;text-align:center;color:#6b7280;font-size:13px}
-  .ps-more{display:flex;justify-content:center;margin:28px 0 8px}
+  .ps-more{display:flex;flex-direction:column;align-items:center;gap:10px;margin:28px 0 8px}
+  .ps-count{font-size:13px;color:#656f85}
+  .ps-dz{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 3px;border-radius:12px;background:#fff;border:1px solid #fff;box-shadow:0 0 0 1px #c9d3f9;font-size:12px;font-weight:600;color:#2c3546;line-height:1;white-space:nowrap}
+  .ps-dz i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:var(--dc);color:#fff;font-size:11px}
+  .ps-dz.solo{font-weight:500;color:#656f85;box-shadow:0 0 0 1px #e1e5ea}
+  .ps-dsel{height:30px;border:1px solid #c9d0d9;border-radius:4px;padding:0 8px;font-family:inherit;font-size:13px;color:#2c3546;background:#fff}
+  .ps-dnote{padding:8px 12px 0;font-size:12px;color:#656f85}
+  .ps-dnote:empty{display:none}
+  .ps-card.ps-hl{box-shadow:0 0 0 1px var(--dc)}
+  .ps-card.ps-off{display:none}
   .ps-card.ps-new{animation:ps-in .4s cubic-bezier(.2,.8,.2,1) backwards}
   @keyframes ps-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.ps-card.ps-new{animation:none}}
@@ -1290,7 +1480,7 @@
     // The email: same safe display as the popup (no scripts, trackers neutralized).
     const ifr = el.querySelector('iframe');
     let mode = 'desktop';
-    const builtW = builtWidth(r.html);
+    const builtW = desktopWidth(r.html);
     const natural = { w: builtW, h: 400 };
     const layout = () => {
       if (mode === 'mobile') {
@@ -1516,11 +1706,7 @@
         </div>
         <div class="ps-bar">
           <div class="ps-meta" id="ps-meta"></div>
-          <div class="ps-sort" id="ps-sort" hidden>
-            <span>Sort by design:</span>
-            <span class="ps-sort-note" id="ps-sort-note" hidden>all the same</span>
-            <span class="ps-seg"><button type="button" data-m="unique">Unique first</button><button type="button" data-m="similar">Similar together</button></span>
-          </div>
+          <div class="ps-sort" id="ps-sort" hidden></div>
         </div>
         <div id="ps-body"></div>
       </div>`;
@@ -1608,6 +1794,9 @@
     };
     function showLoading(stage) {
       stopLoading();
+      // Nothing from the previous proofs stays on screen while new ones load.
+      $('ps-meta').innerHTML = '';
+      $('ps-sort').hidden = true;
       let i = Math.floor(Math.random() * FUN.length);
       $('ps-body').innerHTML = `<div class="ps-empty ps-busy"><div class="ps-spin"></div>
         <div class="ps-stage">${esc(stage)}</div><div class="ps-fun">${esc(FUN[i])}</div></div>`;
@@ -1796,13 +1985,14 @@
             ? `<a class="em" target="_blank" rel="noopener">${esc(u.label)}</a>` // linked once IO returns the Profile ID
             : `<a class="em" href="${profileUrl(u.insiderId)}" target="_blank" rel="noopener" title="Open customer profile in IO">${esc(u.label)}</a>`;
         c.innerHTML = `<div class="ps-ch">${who}<span class="sz">…</span></div><span class="ps-ver"></span>
-          <div class="ps-flags"></div>
+          <div class="ps-flags"></div><div class="ps-dnote"></div>
           <div class="ps-sub"><b>Subject:</b> <span class="sj">…</span></div>
-          <div class="ps-frame"><div class="ps-load">Rendering…</div></div>`;
+          <div class="ps-frame"><div class="ps-load ps-rot" data-k="0">${CARD_WAIT[0]}</div></div>`;
         grid.appendChild(c);
         added.push(c);
         return c;
       });
+      rotateCardWait(ov);
       done = cards.length - added.length;
       progress();
       if (added.length && opts.append) {
@@ -1821,93 +2011,174 @@
         return r;
       });
 
-      // Versions: customers who SEE the same email (ignoring tracking codes) share a letter.
-      const sigs = results.map((r) => (r.html ? designSignature(r.html) : ''));
-      const versionOf = {};
+      // Designs: customers who SEE the same email (ignoring tracking codes) share a letter.
+      // Letters go by group size (A = most proofs) and stay put when more proofs are loaded:
+      // designs seen before keep their letter, new ones get the next letters.
+      const parts = results.map((r) => (r.html ? designParts(r.html) : null));
+      const sigs = parts.map((p) => (p ? JSON.stringify([p.text, p.imgs]) : ''));
       const groupSize = {};
-      let next = 0;
-      sigs.forEach((sg) => {
+      const firstAt = {};
+      const emailSets = {}; // the email addresses each proof shows, per design
+      sigs.forEach((sg, i) => {
         if (!sg) return;
-        if (!(sg in versionOf)) versionOf[sg] = String.fromCharCode(65 + (next++ % 26));
         groupSize[sg] = (groupSize[sg] || 0) + 1;
+        if (!(sg in firstAt)) firstAt[sg] = i;
+        (emailSets[sg] = emailSets[sg] || new Set()).add(JSON.stringify(parts[i].emails || []));
       });
+      const letters = grid._psLetters || (grid._psLetters = new Map());
+      Object.keys(groupSize)
+        .filter((sg) => !letters.has(sg))
+        .sort((a, b) => groupSize[b] - groupSize[a] || firstAt[a] - firstAt[b])
+        .forEach((sg) => letters.set(sg, letters.size));
+      const designs = Object.keys(groupSize)
+        .map((sg) => ({ sg, idx: letters.get(sg), n: groupSize[sg], parts: parts[firstAt[sg]] }))
+        .sort((a, b) => a.idx - b.idx);
+      designs.forEach((d) => { d.letter = designLetter(d.idx); d.color = DESIGN_COLORS[d.idx % DESIGN_COLORS.length]; });
+      const proofsWord = (n) => (n === 1 ? '1 proof' : `${n} proofs`);
+      // Tooltip for a design: its count, then how it compares with Design A (the reference: the design
+      // most proofs had when ProofSet first grouped them), and whether only the email address changes
+      // between its own proofs. Images count as different only when they look different (checked below).
+      const refD = designs.find((d) => d.idx === 0);
+      const imgListDiffers = (a, b) => a.length !== b.length || a.some((u, k) => u !== b[k]);
+      designs.forEach((d) => {
+        d.emailOnly = d.n > 1 && emailSets[d.sg].size > 1;
+        d.textDiff = !!refD && d !== refD && d.parts.text !== refD.parts.text;
+        d.imgDiff = !!refD && d !== refD && imgListDiffers(d.parts.imgs, refD.parts.imgs);
+      });
+      const designTip = (d) => {
+        const lines = [`Design ${d.letter} · ${d.n} of ${rendered} proofs`];
+        if (refD && d !== refD) {
+          lines.push(d.textDiff && d.imgDiff ? `Some text and images differ from Design ${refD.letter}.`
+            : d.textDiff ? `Some text differs from Design ${refD.letter}.`
+              : d.imgDiff ? `Some images differ from Design ${refD.letter}.`
+                : `Looks the same as Design ${refD.letter}; only an image file name differs.`);
+        }
+        if (d.emailOnly) lines.push('Only the email address changes between these proofs.');
+        return lines.join('\n');
+      };
+      const paintTips = () => document.querySelectorAll('[data-dl]').forEach((el) => {
+        const d = designs.find((x) => x.letter === el.dataset.dl);
+        if (d) el.title = designTip(d);
+      });
+      // Image files that differ from Design A by name may still show the same picture: check, then reword.
+      if (refD) {
+        designs.filter((d) => d.imgDiff && d.parts.imgs.length === refD.parts.imgs.length).forEach((d) => {
+          const pairs = d.parts.imgs.map((u, k) => [u, refD.parts.imgs[k]]).filter(([a, b]) => a !== b);
+          Promise.all(pairs.map(([a, b]) => imagesLookSame(a, b))).then((same) => {
+            if (same.every(Boolean)) { d.imgDiff = false; paintTips(); }
+          });
+        });
+      }
+      const bySig = new Map(designs.map((d) => [d.sg, d]));
+      const rendered = sigs.filter(Boolean).length;
+      const shared = designs.filter((d) => d.n > 1);
+      const solo = designs.filter((d) => d.n === 1);
+      // Filter value: a design letter, or SOLO for every design with a single proof.
+      const SOLO = '~solo';
+      const inFilter = (d, f) => !f || (!!d && (f === SOLO ? d.n === 1 : d.letter === f));
       results.forEach((r, i) => {
         paintFlags(cards[i], flagsFor(r));
-        const sg = sigs[i];
-        if (sg && !view.test) {
-          const n = groupSize[sg];
-          cards[i].querySelector('.ps-ver').innerHTML =
-            (n > 1
-              ? `<span class="ps-flag ver" title="${n - 1} other customer(s) in this sample see the same email (text, images, link destinations; tracking codes ignored). Use 'Similar together' to group them.">Shared by ${n}</span>`
-              : '<span class="ps-flag ver" title="No other customer in this sample sees this exact email (tracking codes ignored).">Unique</span>');
+        const d = bySig.get(sigs[i]);
+        cards[i]._psDesign = d ? d.letter : '';
+        const ver = cards[i].querySelector('.ps-ver');
+        const note = cards[i].querySelector('.ps-dnote');
+        if (d && !view.test) {
+          cards[i].style.setProperty('--dc', d.color);
+          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" data-dl="${d.letter}" title="${esc(designTip(d))}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
+          note.textContent = ''; // how the design differs lives only in the badge tooltip
+        } else { ver.innerHTML = ''; note.textContent = ''; }
+        if (!cards[i]._psHover) {
+          cards[i]._psHover = true;
+          cards[i].addEventListener('mouseenter', () => highlight(cards[i]._psDesign));
+          cards[i].addEventListener('mouseleave', () => highlight(''));
         }
       });
 
-      // Sorting by design: unique designs first <-> similar designs grouped (largest group first).
-      const items = cards.map((card, i) => ({
-        card, i, sg: sigs[i], n: sigs[i] ? groupSize[sigs[i]] : 0, v: sigs[i] ? versionOf[sigs[i]] : '~',
-      }));
-      const sortBox = $('ps-sort');
-      const segBtns = [...sortBox.querySelectorAll('button')];
-      const applySort = (m) => {
-        const ordered = items.slice().sort((a, b) => {
-          if (!a.sg !== !b.sg) return a.sg ? -1 : 1; // failed proofs last
-          if (m === 'unique') return a.n - b.n || a.v.localeCompare(b.v) || a.i - b.i;
-          return b.n - a.n || a.v.localeCompare(b.v) || a.i - b.i;
+      // Hovering a card outlines every proof with the same design (no dimming: proofs are already ordered by design).
+      function highlight(letter) {
+        [...grid.querySelectorAll('.ps-card')].forEach((c) => {
+          const on = !!letter && c._psDesign === letter;
+          c.classList.toggle('ps-hl', on);
         });
-        ordered.forEach((it) => grid.appendChild(it.card));
-      };
-      let active = grid._psSort || null; // null = original order; kept when more proofs are loaded
-      if (active) applySort(active);
-      const paintSeg = () => segBtns.forEach((b) => b.classList.toggle('on', b.dataset.m === active));
-      segBtns.forEach((b) => {
-        b.onclick = () => {
-          // Clicking the active option switches to the other one, so repeated clicks alternate.
-          active = b.dataset.m === active ? (active === 'unique' ? 'similar' : 'unique') : b.dataset.m;
-          grid._psSort = active;
-          applySort(active);
-          paintSeg();
+      }
+
+      // One view: every proof ordered by design (A first, then B, C, ...; failed proofs last; sample order
+      // within a design). The Design dropdown on the right shows just one design.
+      const items = cards.map((card, i) => ({ card, i, d: bySig.get(sigs[i]) || null }));
+      const applyView = (animate) => {
+        const filter = grid._psFilter || '';
+        const rank = (it) => (it.d ? it.d.idx : Infinity);
+        const reorder = () => {
+          items.forEach((it) => it.card.classList.toggle('ps-off', !inFilter(it.d, filter)));
+          items.slice().sort((a, b) => rank(a) - rank(b) || a.i - b.i).forEach((it) => grid.appendChild(it.card));
         };
-      });
-      paintSeg();
-      // Shown whenever there are 2+ proofs (any audience: campaign, changed or reset). When every proof
-      // has the same design there is nothing to reorder, so the options are disabled with the reason.
-      const rendered = sigs.filter(Boolean).length;
-      const oneDesign = next <= 1;
-      segBtns.forEach((b) => {
-        b.disabled = oneDesign;
-        b.title = oneDesign ? 'All customers in this sample see the same design, so there is nothing to reorder.' : '';
-      });
-      $('ps-sort-note').hidden = !oneDesign;
-      sortBox.hidden = rendered < 2;
+        if (animate) magicReorder(items.map((it) => it.card), reorder);
+        else reorder();
+      };
+      const sortBox = $('ps-sort');
+      // Up to 8 designs: one option each. More: options for designs shared by 2+ proofs, and one option
+      // for the single-proof designs ("C, D, F +6 · 1 proof each").
+      const soloLetters = (max) => solo.slice(0, max).map((d) => d.letter).join(', ') + (solo.length > max ? ` +${solo.length - max}` : '');
+      const paintFilter = () => {
+        const f = grid._psFilter || '';
+        sortBox.innerHTML = '<label for="ps-dsel">Design</label><select id="ps-dsel" class="ps-dsel">'
+          + `<option value="">All designs (${proofsWord(rendered)})</option>`
+          + (designs.length <= 8 ? designs : shared).map((d) => `<option value="${d.letter}"${f === d.letter ? ' selected' : ''}>Design ${d.letter} (${proofsWord(d.n)})</option>`).join('')
+          + (designs.length > 8 && solo.length ? `<option value="${SOLO}"${f === SOLO ? ' selected' : ''}>${esc(soloLetters(99))} · 1 proof each</option>` : '')
+          + '</select>';
+        sortBox.querySelector('select').onchange = (e) => { grid._psFilter = e.target.value; applyView(); };
+      };
+      const fNow = grid._psFilter || '';
+      if (fNow && !(fNow === SOLO ? designs.length > 8 && solo.length : designs.some((d) => d.letter === fNow))) grid._psFilter = '';
+      applyView(true); // glide the cards into design order
+      paintFilter();
+      // Only worth filtering when the sample has more than one design.
+      sortBox.hidden = view.test || rendered < 2 || designs.length < 2;
 
       const ok = results.filter((r) => !r.error && r.bytes);
       const avg = ok.length ? ok.reduce((a, r) => a + r.bytes, 0) / ok.length : 0;
       const failed = results.length - ok.length;
       let versionNote = '';
-      if (ok.length > 1 && next === 1) versionNote = ' · All customers in this sample see the same design: personalization is not changing anything for them.';
-      else if (ok.length > 1) versionNote = ` · ${next} distinct design(s) across ${ok.length} customers.`;
+      if (ok.length > 1 && designs.length === 1) versionNote = ' · All customers in this sample see the same design: personalization is not changing anything for them.';
+      else if (ok.length > 1 && !shared.length) versionNote = ` · ${proofsWord(rendered)} · every proof is different`;
+      else if (ok.length > 1) versionNote = ` · ${proofsWord(rendered)} · ${designs.length} designs`;
       $('ps-meta').innerHTML = (view.test
         ? `<div class="l1">Showing a test proof for <b>${TEST_EMAIL}</b> (Test InsiderOne Profile), not a real customer.</div>`
         : state.aud.type === 'emails'
           ? `<div class="l1">Here's what the email addresses in the campaign's <span class="aud">Email Address</span> rule will receive.</div>`
-          : `<div class="l1">Here's a sample of what your customers in <span class="aud">${esc(state.aud.name)}</span> will receive.</div>`)
+          : `<div class="l1">Here's a sample of what your <span class="ps-audn"></span>customers in <span class="aud">${esc(state.aud.name)}</span> will receive.</div>`)
         + `<div class="l2">Estimated Template Size: <b>${kb(avg)} KB</b>${esc(versionNote)}`
         + (failed ? ` · ${failed} proof(s) failed.` : '') + '</div>';
 
       // "Load more proofs": the next batch from the same shuffled pool. Proofs already on screen come
       // from the render cache, so only the new customers are rendered through IO.
-      if (view.more) {
+      if (!view.test) {
         const more = document.createElement('div');
         more.className = 'ps-more';
-        more.innerHTML = `<button type="button" class="ps-b sec">Load more proofs</button>`;
+        more.innerHTML = `<span class="ps-count" aria-live="polite"></span>${view.more ? '<button type="button" class="ps-b sec">Load more proofs</button>' : ''}`;
         const mb = more.querySelector('button');
-        mb.onclick = () => {
+        if (mb) mb.onclick = () => {
           mb.disabled = true;
           mb.innerHTML = `<span class="ps-spin sm"></span>Loading ${CFG.sampleSize} more proofs…`;
           run(() => renderProofs(loadMoreUsers(ci.id, state.aud), { append: true }));
         };
         $('ps-body').appendChild(more);
+        // Audience size from IO (static: segment count; dynamic: IO's estimated audience), shown in the
+        // top line ("your ~1.2M customers in ...") and in the footer ("Showing 16 of ~1.2M").
+        const cnt = more.querySelector('.ps-count');
+        const shown = users.length;
+        const audNow = state.aud;
+        cnt.textContent = `Showing ${shown} proofs`;
+        audienceSize(audNow).then((sz) => {
+          if (!sz || !sz.n || state.aud !== audNow) return;
+          const full = new Intl.NumberFormat('en').format(sz.n);
+          const short = sz.exact && sz.n < 100000 ? full : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(sz.n);
+          const label = (sz.exact ? '' : '~') + short;
+          const tip = sz.exact ? `${full} customers in this audience` : `IO's estimated audience: ${full}`;
+          if (cnt.isConnected) { cnt.textContent = `Showing ${shown} of ${label}`; cnt.title = tip; }
+          const top = $('ps-meta').querySelector('.ps-audn');
+          if (top) { top.innerHTML = `<b>${esc(label)}</b> `; top.title = tip; }
+        }).catch(() => {});
       }
     }
 
@@ -1930,8 +2201,10 @@
       const ifr = document.createElement('iframe');
       // No allow-scripts: email HTML cannot run JS. allow-same-origin lets us measure its size.
       ifr.setAttribute('sandbox', 'allow-same-origin');
-      // Render at real desktop width, then scale down uniformly to the card width (no distortion).
-      let natural = { w: 600, h: 1200 };
+      // Render at the template's real desktop width (so its desktop layout is used, not the mobile
+      // breakpoint), then scale down uniformly to the card width (no distortion).
+      const baseW = desktopWidth(r.html);
+      let natural = { w: baseW, h: 1200 };
       const layout = () => {
         const scale = Math.min(1, (frame.clientWidth || 300) / natural.w);
         ifr.style.width = natural.w + 'px';
@@ -1939,10 +2212,10 @@
         ifr.style.transform = `scale(${scale})`;
         frame.style.height = Math.min(natural.h * scale, CFG.cardMaxHeight) + 'px';
       };
-      ifr.style.width = '600px';
+      ifr.style.width = baseW + 'px';
       ifr.style.height = '1200px';
       frame.appendChild(ifr);
-      watchSize(ifr, (s) => { natural = { w: Math.max(600, s.w), h: s.h }; layout(); });
+      watchSize(ifr, (s) => { natural = { w: Math.min(Math.max(baseW, s.w), 1400), h: s.h }; layout(); });
       try { new ResizeObserver(layout).observe(frame); } catch (e) { /* ignore */ }
       ifr.srcdoc = neutralizeTrackers(r.html);
       layout();
@@ -2046,7 +2319,7 @@
         subj.innerHTML = `<div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}`;
         slide.innerHTML = `<div class="ps-mframe">${phoneWrap('<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe>')}</div>`;
         ifr = slide.querySelector('iframe');
-        builtW = builtWidth(r.html);
+        builtW = desktopWidth(r.html);
         natural = { w: builtW, h: 400 };
         layout();
         const mine = ifr;

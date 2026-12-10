@@ -1,5 +1,99 @@
 # Changelog
 
+## Production 1.3.1 / pre-prod 1.2.32: installs from the BlueOne Pages site
+
+- ProofSet now installs like Proofly (EOA): a small loader userscript on `https://triggermail.github.io/BlueOne/tools/proofset/installation/` (`proofset.user.js`, pre-prod `proofset-preprod.user.js`) that loads the code as a minified bundle pinned by SHA-256. Built and published by the Pages workflow from `main` (production) and `proofset-preprod` (pre-prod).
+- The in-app update check and the **Update** badge use the Pages install files instead of raw GitHub links.
+- Installs from the old raw GitHub links move over on their next update (those files now point to the Pages site).
+- No change to what ProofSet does or how it looks.
+
+## Production 1.3.0 (= pre-prod 1.2.31): designs at a glance
+
+- **Design badges:** every distinct email in the sample gets a letter and colour ("(A) 5 proofs"). Two proofs are the same design when the customer sees the same text and images; link destinations, tracking codes and email addresses are ignored. A is the design with the most proofs.
+- **Design tooltips** compare each design with Design A in plain words ("Some text differs", "Some images differ"; an image counts as different only when the picture differs, not just the file name) and say when only the email address changes between proofs.
+- **Proofs ordered by design** (A, then B, C, ...), with a short glide-and-sparkle animation as they sort once rendering finishes. A **Design** dropdown on the right shows a single design. Hovering a card outlines every proof of the same design.
+- **Audience size** in the top line ("your ~1.2M customers in <segment>").
+- **Desktop layout in the grid:** proofs render at the template's desktop width and scale to fit, so responsive templates no longer show their mobile layout.
+- **Loading:** cards rotate "Filling in their details…", "Personalizing their email…", "Almost ready…"; the previous proofs' details are cleared while a new segment loads; smaller spinner, larger message.
+
+## Pre-prod 1.2.31
+
+- Slower sorting animation: each card glides for 1.6 s (was 0.9 s), cards start 90 ms apart (was 45 ms), and the sparkles last a little longer.
+
+## Pre-prod 1.2.30
+
+- Hovering a card no longer dims proofs of other designs (they are already ordered by design). The 1px outline on every proof of the hovered design stays.
+
+## Pre-prod 1.2.29
+
+- Cards waiting for IO now rotate "Filling in their details…", "Personalizing their email…", "Almost ready…" (every 1.8 s) instead of "Rendering…". One timer for all cards, stopped once every card has rendered.
+
+## Pre-prod 1.2.28
+
+- Sorting animation: once the proofs finish rendering (and after "Load more proofs"), cards glide from where they rendered to their place in design order. Moving cards lift, tilt slightly and glow in their design colour, then land with a few sparkles. Uses the Web Animations API (no extra calls, nothing kept running afterwards) and is skipped when the viewer's system asks for reduced motion. Changing the Design dropdown does not animate.
+
+## Pre-prod 1.2.27
+
+- Removed the "All proofs | Group by design" switch and the grouped view (section headings, "+N more" stacks). Proofs are already ordered by design (A first, then B, C, ...), so one view is enough.
+- The **Design** dropdown now sits on the right of the header in that single view, shown whenever the sample has more than one design, to show just one design.
+
+## Pre-prod 1.2.26
+
+- Design tooltips no longer say "Same text and images across these N proofs"; when only the email address changes between a design's proofs they say "Only the email address changes between these proofs."
+- Proofs are always ordered by design: Design A first, then B, C, ... in both "All proofs" and "Group by design" (single-proof designs included). Failed proofs come last.
+
+## Pre-prod 1.2.25
+
+- Hover highlight on proof cards is a 1px border (was 3px).
+- Proofs open in "All proofs". The design filter shows only in "Group by design", right aligned, always as a dropdown ("All designs", "Design A (5 proofs)", ...). Switching back to "All proofs" clears the filter.
+- While new proofs load, the previous proofs' summary line, view switch and design filter are hidden.
+- Loading screen: smaller spinner and status text, larger rotating message.
+
+## Pre-prod 1.2.24
+
+- Simpler design tooltips (design badge, group heading and design chips), one idea per line, for example:
+  - "Design A · 5 of 8 proofs / Same text and images across these 5 proofs; only the email address changes."
+  - "Design B · 2 of 8 proofs / Some text differs from Design A."
+- Every design is compared with Design A: "Some text differs", "Some images differ" or "Some text and images differ". Images count as different only when the picture differs: two files with different names but the same picture (such as a partner logo saved under each partner's code) count as the same. When that is the only difference, the tooltip says "Looks the same as Design A; only an image file name differs."
+- Removed "Hover the card to see them", "email addresses, links and tracking codes ignored", "Email differs" and "N image variants" from the tooltips.
+
+## Pre-prod 1.2.23
+
+- "Email differs" (and "N image variants") no longer appear as text on the cards or in the grouped view; they are only in the tooltip of the design label (e.g. hovering "A 5 proofs") and of the design chips.
+
+## Pre-prod 1.2.22
+
+- Design grouping compares only what changes the look: **visible text** and **images**. Link destinations are no longer compared, because personal links (tracking, unsubscribe, view in browser) differ for every customer and made every proof unique. **Email addresses** in the text are recognised and treated as one placeholder, so "sent to a@x.com" and "sent to b@y.com" count as the same design, with a small **Email differs** note under that design. Image query strings and tracking pixels are still ignored; when a design's image URLs differ only in tracking codes the note adds "N image variants" (e.g. "Email differs · 2 image variants").
+
+## Pre-prod 1.2.21
+
+- Fix: proofs in the grid (and Desktop view in the popup / proof page) could show a template's **mobile** layout. Cards rendered every email at 600px, and many templates switch to their mobile layout at "max-width: 600px" (Teleflora campaign 58: built at 600px, breakpoint 600px). Proofs now render at the template's desktop width (at least 640px, and above the template's widest mobile breakpoint), then scale down to fit the card, keeping the desktop layout like Bluecore's proofs. Mobile view is unchanged.
+
+## Pre-prod 1.2.20
+
+- Fix: proofs failed to finish with "proofsWord is not defined" (a helper removed by mistake in 1.2.19).
+
+## Pre-prod 1.2.19
+
+- Design filter: up to 8 designs, one chip per design. More than 8: chips for designs shared by 2+ proofs and one chip listing the rest by letter ("C D F +6 · 1 proof each"). More than 5 shared designs: a single "Design" dropdown instead of chips. When no design is shared, the chips and the All proofs / Group by design switch are hidden and the header says "every proof is different".
+- Removed the "Only 1 proof" and "differs from A in ..." notes under the badge; only "N link variants (tracking codes differ)" remains, for designs that look the same but whose link or image URLs differ.
+
+## Pre-prod 1.2.18
+
+- Audience size in the top line: "Here's a sample of what your **~1.2M** customers in <segment> will receive." Static segments show the exact count; dynamic segments show IO's estimated audience with "~" (full figure on hover). The number appears once IO answers; without one the line reads as before. The footer is shortened to "Showing 16 of ~1.2M".
+- Design badge on each card says it once: the letter in its circle plus the count ("(A) 5 proofs"), with the full meaning on hover. Designs with a single proof use a quieter grey badge so shared designs stand out. Group by design headings keep "Design A · 5 proofs".
+- Design filter: chips only for designs shared by 2+ proofs, plus one chip for the rest; a dropdown past 5 shared designs; hidden when no design is shared ("every proof is different").
+- Estimated Template Size shows the average only again (the smallest-to-largest range is gone).
+
+## Pre-prod 1.2.17: designs you can tell apart
+
+- **Design badges replace "Unique" / "Shared by N".** Each distinct email in the sample gets a letter and colour: "Design A · 3 proofs". A is the design with the most proofs; letters stay put when more proofs are loaded. Hovering a card outlines every proof with the same design and dims the rest.
+- **What makes a design different**, under the badge: "Only 1 proof", "2 link variants (tracking codes differ)" when proofs look the same but their link or image URLs differ, and "differs from A in text / images / links" against the most common design.
+- **Header:** "N proofs · M designs" next to the size; Estimated Template Size also shows the smallest and largest proof (average; X to Y KB).
+- **Design chips** (All, A x3, B x2, ...) under the header filter the grid to one design.
+- **All proofs | Group by design** replaces "Unique first | Similar together". All proofs is the default. Group by design shows one section per design (most proofs first), extra proofs stacked behind a "+N more" tile. Fix: clicking the option that's already active no longer flips to the other one.
+- **Audience size** under the proofs: "Showing 8 of N customers in this audience". Static segments use IO's segment count; dynamic segments use IO's own Estimated Audience (the figure on the segment page), marked as an estimate.
+
 ## Production 1.2.0 (= pre-prod 1.2.16): proof page
 
 - **Proof page in a new tab.** "Open in new tab" in the proof popup opens the campaign's IO address with the proof after a '#'. The page shows the campaign name, "Proof for <customer>" (linked to their IO profile), estimated size, subject and preheader, the email (Desktop, or Mobile inside a phone frame), and **Send test email** on the right. Nothing is stored: the tab renders the proof again from the campaign's saved design under the viewer's own IO login.

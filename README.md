@@ -9,7 +9,7 @@ BlueOne is the handshake between Bluecore and InsiderOne, bridging migration gap
 | Tool | What it does | Folder | Install |
 |---|---|---|---|
 | Proofly | Renders the IO email across real email clients (Mailgun Inspect) inside the design screen | [`tools/proofly`](tools/proofly) | [Install page](https://triggermail.github.io/BlueOne/tools/proofly/installation/) |
-| ProofSet | Bluecore-style proof set in the IO email editor: previews the email for a sample of customers in a segment | [`tools/proofset`](tools/proofset) | [Userscript](https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/proofset/ProofSet.user.js) |
+| ProofSet | Bluecore-style proof set in the IO email editor: previews the email for a sample of customers in a segment | [`tools/proofset`](tools/proofset) | [Userscript](https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js) |
 | IO Bulk Domain Allowlist | Bulk-adds domains to the IO Domain Allowlist and flags template domains that are not allowlisted | [`tools/io-bulk-domain-allowlist`](tools/io-bulk-domain-allowlist) | [Userscript](https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js) / [Extension](tools/io-bulk-domain-allowlist/dist) |
 
 Each tool's own README has full install, update and development steps.
@@ -22,9 +22,9 @@ Each tool's own README has full install, update and development steps.
 |---|---|---|
 | `proofly-staging` | Proofly | Development |
 | `proofly-preprod` | Proofly | Pre-prod install (built to GitHub Pages every 15 minutes) |
-| `proofly-eoa` | Proofly | Experiment: IO's native Spam Test (Email on Acid). Kept separate, never merged unless decided |
+| `proofly-eoa` | Proofly | Experiment: IO's native Spam Test (Email on Acid). Kept separate, never merged unless decided. Built to GitHub Pages as a loader + hash-pinned bundle: [install](https://triggermail.github.io/BlueOne/tools/proofly/installation/proofly-eoa.user.js) |
 | `proofset-staging` | ProofSet | Development |
-| `proofset-preprod` | ProofSet | Pre-prod install (raw userscript from this branch) |
+| `proofset-preprod` | ProofSet | Pre-prod install. Built to GitHub Pages as a loader + hash-pinned bundle: [install](https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset-preprod.user.js) |
 | `io-bulk-domain-allowlist-staging` | IO Bulk Domain Allowlist | Development; merge to `main` to release |
 
 Each tool's history from its old repo (`adityanmol/Proofly`, `adityanmol/ProofSet`, `adityanmol/io-bulk-domain-allowlist`) was imported with it, so `git log -- tools/<tool>` shows the full story. Old tags are prefixed (`proofly-stable-v2.0.0`, `proofset-v1.0.0`).
