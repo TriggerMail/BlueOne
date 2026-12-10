@@ -2,7 +2,7 @@
 // @name         IO Domain Allowlist Tools
 // @namespace    bluecore.cam
 // @author       Aditya Anmol
-// @version      1.5.0
+// @version      1.5.1
 // @description  Bulk Add domains to the InsiderOne Domain Allowlist, and flag template domains that are not allowlisted in IO email editors (Architect, email templates, drag-and-drop).
 // @match        https://*.inone.useinsider.com/*
 // @run-at       document-idle
@@ -551,6 +551,7 @@
    - Architect HTML editor      /architect/.../editor          (CodeMirror)
    - Email template HTML editor /email/templates/<id>          (CodeMirror)
    - Drag-and-drop (Stripo)     /email/<id>/design/editor      (StripoEditorApi)
+   - Campaign HTML editor       /email/<id>/design/html-editor (CodeMirror)
    Reads the template, extracts every domain it uses
    and compares it with the panel's allowlist (/api/architect/v3/allowlist/domain).
    Shows a pill next to the editor's bottom bar and a panel listing what is missing. */
@@ -559,7 +560,7 @@
   if (window.__ioAllowlistCheck) return;
   window.__ioAllowlistCheck = true;
 
-  const isEditor = () => /\/architect\/.*\/editor|\/email\/templates\/\d+|\/email\/\d+\/design\/editor/.test(location.pathname);
+  const isEditor = () => /\/architect\/.*\/editor|\/email\/templates\/\d+|\/email\/\d+\/design\/(?:html-)?editor/.test(location.pathname);
   const isStripo = () => !!window.StripoEditorApi && !document.querySelector('.cm-content');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TLD = '(?:com|org|net|io|email|co|us|ca|info|biz|uk|de|fr|au|in|me|app|shop|store|xyz)';

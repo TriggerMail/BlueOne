@@ -22,6 +22,7 @@ Chrome extension and Tampermonkey userscript for the InsiderOne (IO) panel.
   - Architect HTML editor: `/architect/.../editor` (CodeMirror)
   - Email template HTML editor: `/email/templates/<id>` (CodeMirror)
   - Drag-and-drop editor: `/email/<id>/design/editor` (Stripo; reads the compiled HTML and CSS via `StripoEditorApi.actionsApi.getTemplateData`)
+  - Campaign HTML editor: `/email/<id>/design/html-editor` (CodeMirror)
 - Shows a pill: "N domains not in allowlist" (above Save in the HTML editors, bottom centre in the drag-and-drop editor).
 - The panel lists each missing domain, how it is used (Link, Image, Email address, Text mention), its line numbers (HTML editors) or number of uses (drag-and-drop), and whether its parent domain is listed.
 - Re-checks automatically while you edit (every 2s in the HTML editors, every 5s in drag-and-drop). **Add missing to allowlist** opens Settings in a new tab with Bulk Add pre-filled.
