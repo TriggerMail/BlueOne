@@ -10,7 +10,7 @@ BlueOne is the handshake between Bluecore and InsiderOne, bridging migration gap
 |---|---|---|---|
 | Proofly | Renders the IO email across real email clients (Mailgun Inspect) inside the design screen | [`tools/proofly`](tools/proofly) | [Install page](https://triggermail.github.io/BlueOne/tools/proofly/installation/) |
 | ProofSet | Bluecore-style proof set in the IO email editor: previews the email for a sample of customers in a segment | [`tools/proofset`](tools/proofset) | [Userscript](https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js) |
-| IO Bulk Domain Allowlist | Bulk-adds domains to the IO Domain Allowlist and flags template domains that are not allowlisted | [`tools/io-bulk-domain-allowlist`](tools/io-bulk-domain-allowlist) | [Userscript](https://raw.githubusercontent.com/TriggerMail/BlueOne/main/tools/io-bulk-domain-allowlist/dist/io-domain-allowlist-tools.user.js) / [Extension](tools/io-bulk-domain-allowlist/dist) |
+| IO Bulk Domain Allowlist | Bulk-adds domains to the IO Domain Allowlist and flags template domains that are not allowlisted | [`tools/io-bulk-domain-allowlist`](tools/io-bulk-domain-allowlist) | [Userscript](https://triggermail.github.io/BlueOne/tools/io-bulk-domain-allowlist/installation/io-domain-allowlist-tools.user.js) / [Extension](tools/io-bulk-domain-allowlist/dist) |
 
 Each tool's own README has full install, update and development steps.
 

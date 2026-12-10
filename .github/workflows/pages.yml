@@ -3,7 +3,8 @@
 # The site is this repo's main branch as-is, plus the Proofly install files, built from
 # tools/proofly/proofly.user.js in this repo (prod from branch main, pre-prod from branch
 # proofly-preprod, EOA loader + bundle from branch proofly-eoa), and the ProofSet install files
-# (loader + bundle; prod from main, pre-prod from proofset-preprod). Runs on every push to main,
+# (loader + bundle; prod from main, pre-prod from proofset-preprod), and the IO Bulk Domain
+# Allowlist install files (loader + bundle, from main). Runs on every push to main,
 # every 15 minutes (so a push to proofly-preprod or proofset-preprod reaches the site by itself),
 # and on demand (Actions > Pages > Run workflow).
 #
@@ -91,6 +92,21 @@ jobs:
             || echo "proofset: build-loader.mjs crashed" >> "$ERRORS_FILE"
           rm -f node_modules
 
+      # IO Bulk Domain Allowlist (from main): a small loader userscript plus a minified bundle that
+      # Tampermonkey loads with @require and checks by SHA-256. Own terser install and own error file;
+      # it can never fail the job before the publish. A failed build keeps the copy already published.
+      - name: Build IO Bulk Domain Allowlist install files
+        continue-on-error: true   # never blocks Proofly, ProofSet or the publish
+        env:
+          ERRORS_FILE: ${{ runner.temp }}/io-bulk-domain-allowlist-build-errors.txt
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/terser-allowlist" terser@5 \
+            || echo "io-bulk-domain-allowlist: could not install terser" >> "$ERRORS_FILE"
+          ln -sfn "$RUNNER_TEMP/terser-allowlist/node_modules" node_modules
+          node tools/io-bulk-domain-allowlist/installation/build-loader.mjs _site/tools/io-bulk-domain-allowlist/installation \
+            || echo "io-bulk-domain-allowlist: build-loader.mjs crashed" >> "$ERRORS_FILE"
+          rm -f node_modules
+
       - name: Anything new?
         id: diff
         run: |
@@ -98,13 +114,14 @@ jobs:
           changed=no
           for f in tools/proofly/installation/proofly.user.js tools/proofly/installation/proofly-preprod.user.js \
                    tools/proofly/installation/proofly-eoa.user.js \
-                   tools/proofset/installation/proofset.user.js tools/proofset/installation/proofset-preprod.user.js; do
+                   tools/proofset/installation/proofset.user.js tools/proofset/installation/proofset-preprod.user.js \
+                   tools/io-bulk-domain-allowlist/installation/io-domain-allowlist-tools.user.js; do
             [ -f "_site/$f" ] || continue
             live="$(curl -fsSL "$base/$f" | sha256sum | cut -d' ' -f1 || true)"
             new="$(sha256sum "_site/$f" | cut -d' ' -f1)"
             [ "$live" = "$new" ] || changed=yes
           done
-          # Scheduled runs only publish when a Proofly or ProofSet install file changed; pushes and manual runs always do.
+          # Scheduled runs only publish when a Proofly, ProofSet or IO Bulk Domain Allowlist install file changed; pushes and manual runs always do.
           if [ "${{ github.event_name }}" != "schedule" ]; then changed=yes; fi
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
           echo "Publish: $changed"
@@ -146,5 +163,14 @@ jobs:
           if [ -f "$RUNNER_TEMP/proofset-build-errors.txt" ]; then
             cat "$RUNNER_TEMP/proofset-build-errors.txt"
             echo "::error::ProofSet install files could not be fully rebuilt (see above). GitHub emails you about this failed run."
+            exit 1
+          fi
+
+      - name: Report IO Bulk Domain Allowlist build problems
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/io-bulk-domain-allowlist-build-errors.txt" ]; then
+            cat "$RUNNER_TEMP/io-bulk-domain-allowlist-build-errors.txt"
+            echo "::error::IO Bulk Domain Allowlist install files could not be fully rebuilt (see above). GitHub emails you about this failed run."
             exit 1
           fi
