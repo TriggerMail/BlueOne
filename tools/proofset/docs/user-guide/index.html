@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProofSet user guide</title>
+<meta name="claude:search" content="A user guide for ProofSet, a browser add-on that shows personalized proofs of one InsiderOne email for a sample of customers side by side, from the email Design step. It explains what ProofSet does, who it is for, how to install it with Tampermonkey and how to review, compare and share proofs. Also called a proof set, multi-customer preview or personalization QA guide.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1220);--ink:light-dark(#141726,#eef0f8);--mut:light-dark(#555a72,#a3a8c3);
+--line:light-dark(#e3e5ee,#272b44);--soft:light-dark(#f4f5fa,#171b2e);--acc:#2457e6;--accsoft:light-dark(#e6edff,#16224a);--band:#1f4fd6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+img{max-width:100%;height:auto;display:block}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+header.band{background:var(--band);color:#fff}
+header .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media(max-width:860px){header .in{grid-template-columns:minmax(0,1fr)}}
+.kick{font-weight:600;font-size:14px;opacity:.85;margin:0 0 10px}
+h1{font:700 clamp(34px,5vw,52px)/1.05 "IBM Plex Sans",system-ui,sans-serif;margin:0 0 14px}
+.lede{font-size:18px;line-height:1.55;margin:0 0 22px;max-width:36em;opacity:.95}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:10px;font-weight:600;text-decoration:none;background:#fff;color:var(--bandink)}
+.btn.ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.6)}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;padding:0;list-style:none}
+.facts li{font-size:14px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14)}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5;overflow-x:auto;white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;color:var(--mut);font-weight:500;font-size:15px;padding:8px 12px;border-radius:8px}
+nav.scroll a:hover{background:var(--soft);color:var(--ink)}
+h2{font:700 clamp(26px,3.2vw,34px)/1.12 "IBM Plex Sans",system-ui,sans-serif;margin:0 0 8px}
+.sub{color:var(--mut);margin:0 0 26px;max-width:62ch}
+section.alt{background:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:20px}
+section.alt .card{background:var(--bg)}
+.card h3{margin:0 0 6px;font-size:18px;line-height:1.3}
+.card p{margin:0;color:var(--mut)}
+.card .tag{display:inline-block;font-size:13px;font-weight:600;color:var(--acc);background:var(--accsoft);border-radius:6px;padding:2px 8px;margin-bottom:10px}
+ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:12px;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;display:grid;place-items:center}
+ol.steps .h{display:block;font-size:17px;font-weight:600;margin-bottom:2px}
+ol.steps span{color:var(--mut)}ol.steps .h{color:var(--ink)}
+code{font:500 14px "IBM Plex Mono",ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+.note{border-left:4px solid var(--acc);background:var(--accsoft);padding:12px 16px;border-radius:0 10px 10px 0;margin:20px 0 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+figure img{border-radius:12px;border:1px solid var(--line)}
+figcaption{color:var(--mut);font-size:14px;margin-top:8px}
+details{border:1px solid var(--line);border-radius:12px;padding:0 18px;background:var(--bg);margin-bottom:10px}
+summary{cursor:pointer;font-weight:600;padding:14px 0;min-height:44px}
+details p{margin:0 0 14px;color:var(--mut)}
+footer.band{border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+.draft{background:#fff3c4;color:#4a3b00;text-align:center;font-size:14px;padding:8px 16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+:root{--bandink:#1a43b8}
+html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+header.band{background:var(--soft);color:var(--ink);border-bottom:1px solid var(--line)}
+header .kick{color:var(--acc);opacity:1}
+header .lede{color:var(--mut);opacity:1}
+header .btn{background:var(--acc);color:#fff}
+header .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+header .btn:focus-visible{outline-color:var(--acc)}
+header .facts li{background:var(--bg);border:1px solid var(--line);color:var(--mut)}
+header .mock{box-shadow:0 12px 32px -18px rgba(20,23,38,.35);border:1px solid var(--line)}
+.demo{margin:0 0 26px;max-width:880px}
+.dv{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#fff;aspect-ratio:1280/728}
+.dv video{width:100%;height:100%;display:block;cursor:pointer}
+.ff{position:absolute;top:10px;right:10px;font-size:13px;font-weight:600;background:rgba(20,23,38,.8);color:#fff;padding:4px 10px;border-radius:999px}
+.dc{display:flex;align-items:center;gap:12px;margin-top:10px}
+.dpb{min-width:72px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
+.dpb:focus-visible,.ch:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.dt{flex:1;height:24px;position:relative;cursor:pointer}
+.dt::before{content:"";position:absolute;left:0;right:0;top:10px;height:4px;border-radius:2px;background:var(--line)}
+.df{position:absolute;left:0;top:10px;height:4px;border-radius:2px;background:var(--acc);width:0}
+.dlen{color:var(--mut);font-size:14px}
+.chs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ch{font:500 14px "IBM Plex Sans",system-ui,sans-serif;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--mut);cursor:pointer}
+.ch.on{border-color:var(--acc);color:var(--acc);background:var(--accsoft)}
+.dnote{color:var(--mut);font-size:14px;margin:10px 0 0}
+.howto{display:block;width:100%;max-width:640px;margin-top:12px;border-radius:10px;border:1px solid var(--line)}
+header figcaption{color:var(--mut)!important}
+header figure img{box-shadow:0 12px 32px -18px rgba(20,23,38,.35)}
+</style></head><body>
+<div class="draft">Draft for review. Not yet shared with users.</div>
+<header class="band"><div class="in">
+<div><p class="kick">Bluecore &times; InsiderOne · ProofSet</p><h1>See one email the way many customers will get it</h1><p class="lede">Personalized proofs for a whole segment, built into the InsiderOne email editor. See what different customers will receive, side by side, and catch broken personalization, empty product blocks and missing fallbacks before launch.</p>
+<div class="cta"><a class="btn" href="https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js" target="_blank" rel="noopener">Install ProofSet</a><a class="btn ghost" href="#install">Setup steps</a></div><ul class="facts"><li>8 customers at a time, more on demand</li><li>Any segment</li></ul></div>
+<div><figure><img src="../shots/grid.jpg" width="1600" height="860" alt="ProofSet panel in InsiderOne showing personalized email proofs for several customers side by side"><figcaption>ProofSet in the InsiderOne email editor.</figcaption></figure></div>
+</div></header>
+<nav class="scroll" aria-label="Sections"><a href="#what">What it does</a><a href="#who">Who it's for</a><a href="#install">Install</a><a href="#use">How to use it</a><a href="#faq">FAQ</a></nav>
+<section class="band" id="what"><div class="in"><h2>A whole segment&#x27;s proofs on one screen</h2><p class="sub">InsiderOne's preview shows one customer at a time. ProofSet uses that same preview for many customers at once, so every proof uses the same data and rendering InsiderOne uses.</p><div class="grid"><div class="card"><h3>Proofs for a sample of customers</h3><p>Personalized proofs for customers in the segment, shown together in a grid, 8 at a time.</p></div><div class="card"><h3>Load more and refresh</h3><p>Load the next 8 customers, or click <b>Refresh Proofs</b> to try a new sample.</p></div><div class="card"><h3>Preview any segment</h3><p>Use <b>Change audience</b> to search segments by name or ID, or paste a segment link. <b>Reset</b> returns to the campaign's own segment.</p></div><div class="card"><h3>Designs at a glance</h3><p>Each distinct version of the email gets a letter and colour (Design A, B, C). Proofs are grouped by design, and a <b>Design</b> filter shows one at a time.</p></div><div class="card"><h3>Preview a proof full size</h3><p>Open any proof, switch between desktop and mobile, and step to the next or previous customer without closing it.</p></div><div class="card"><h3>Proof page and test send</h3><p>Open a proof in a new tab to click its links, copy a link for colleagues who also use ProofSet, or send a test email of that exact proof.</p></div><div class="card"><h3>Audience size</h3><p>The header shows roughly how many customers are in the segment you are previewing.</p></div><div class="card"><h3>Automatic updates</h3><p>New releases reach you on their own. There is nothing to reinstall.</p></div></div></div></section>
+<section class="band alt" id="who"><div class="in"><h2>For anyone checking personalized emails</h2><p class="sub">ProofSet brings the Bluecore proof set into InsiderOne, and adds a few things Bluecore never had.</p><div class="grid"><div class="card"><h3>Marketers and partners</h3><p>Confirm that every kind of customer gets a sensible email before launch.</p></div><div class="card"><h3>Campaign builders</h3><p>Spot broken fallbacks, wrong products and odd copy lengths while you build.</p></div><div class="card"><h3>InsiderOne teams</h3><p>Review personalized and dynamic templates during migration, without test sends.</p></div></div></div></section>
+<section class="band" id="install"><div class="in"><h2>Install once, in about 2 minutes</h2><p class="sub">You need <b>Google Chrome</b> (or another Chromium browser such as Edge or Brave) and access to the InsiderOne panel. ProofSet runs inside a free browser extension called Tampermonkey. Already using Proofly? Skip to step 3.</p><ol class="steps"><li><div><span class=h>Add Tampermonkey to your browser</span><span>Install it from the <a href="https://chromewebstore.google.com/detail/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener">Chrome Web Store</a> and pin it to your toolbar.</span></div></li><li><div><span class=h>Allow user scripts</span><span>Open <code>chrome://extensions</code> and turn on <b>Developer mode</b> at the top right. Then click <b>Details</b> on Tampermonkey and turn on <b>Allow User Scripts</b>.<img class="howto" src="assets/allow-user-scripts.gif" width="640" height="360" alt="Animation: on the Extensions page, Developer mode is switched on at the top right, then Details on Tampermonkey is opened and Allow User Scripts is switched on" loading="lazy"></span></div></li><li><div><span class=h>Open the ProofSet install link</span><span>Open <a href="https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js" target="_blank" rel="noopener">the ProofSet install link</a>. Tampermonkey opens its install page for ProofSet.</span></div></li><li><div><span class=h>Click Install</span><span>ProofSet appears in the Tampermonkey dashboard, switched on, next to Proofly if you use both.</span></div></li><li><div><span class=h>Reload InsiderOne</span><span>Open any email campaign and go to its Design step. The <b>ProofSet</b> button sits in the footer, next to <b>Preview and Test Message</b>.</span></div></li></ol><p class="note">ProofSet and Proofly are separate. Install one or both; they don't affect each other. Updates are automatic.</p></div></section>
+<section class="band alt" id="use"><div class="in"><h2>One email, every customer</h2><ol class="steps"><li><div><span class=h>Open the campaign's Design step</span><span>Pick a campaign whose email uses personalization, dynamic content or product recommendations.</span></div></li><li><div><span class=h>Click ProofSet</span><span>ProofSet shows "Here's a sample of what your customers in &lt;segment&gt; will receive" and starts filling in proofs.</span></div></li><li><div><span class=h>Choose a segment (optional)</span><span>Open <b>Change audience</b> to preview a different segment. <b>Reset</b> brings back the campaign's segment.</span></div></li><li><div><span class=h>Compare the designs</span><span>Scan the proofs side by side. Designs that differ get their own letter, so the odd one out is easy to find.</span></div></li><li><div><span class=h>Open a proof</span><span>Check it at full size on desktop and mobile, and step through customers with the arrows.</span></div></li><li><div><span class=h>Share or send a test</span><span>Open the proof in a new tab to check links, copy its link, or send a test email of that proof.</span></div></li><li><div><span class=h>Fix and check again</span><span>After editing, review the same customers again, or click <b>Refresh Proofs</b> for a new sample.</span></div></li></ol><div class="two" style="margin-top:28px"><figure><img src="../shots/cta.jpg" width="1600" height="860" alt="InsiderOne email Design step with the ProofSet button in the footer next to Preview and Test Message" loading="lazy"><figcaption>The ProofSet button on the Design step.</figcaption></figure><figure><img src="../shots/modal.jpg" width="1600" height="860" alt="ProofSet Preview Proof window showing one customer's email full size" loading="lazy"><figcaption>One customer's proof, full size.</figcaption></figure></div></div></section>
+<section class="band" id="faq"><div class="in"><h2>Questions and limits</h2><p class="sub">ProofSet checks what each customer's email contains and how it looks.</p><details><summary>I don&#x27;t see the ProofSet button.</summary><p>Check that Tampermonkey and ProofSet are both switched on and that Allow User Scripts is on, then reload the InsiderOne page. The button appears only on an email campaign's Design step.</p></details><details><summary>Which customers does it show?</summary><p>A sample of customers from the segment you are previewing. Refresh Proofs picks a new sample; the current sample stays while you edit, until you close the browser tab.</p></details><details><summary>When do two proofs count as the same design?</summary><p>When the customer sees the same text and images. Link destinations, tracking codes and email addresses are ignored.</p></details><details><summary>Who can open a proof link?</summary><p>Colleagues with InsiderOne access who also have ProofSet installed. Each proof is rendered again under their own InsiderOne login; nothing is stored.</p></details><details><summary>Does it test across email clients?</summary><p>No. For inbox and device rendering, use Proofly.</p></details></div></section>
+<footer class="band"><div class="in">ProofSet is part of BlueOne, built by the Bluecore Campaign Services team for InsiderOne. Questions or feedback: contact your Bluecore or InsiderOne point of contact.</div></footer>
+</body></html>

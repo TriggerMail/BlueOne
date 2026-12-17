@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proofly user guide</title>
+<meta name="claude:search" content="A user guide for Proofly, a browser add-on that shows how an InsiderOne email campaign renders across real email clients, right from the email Design step. It explains what Proofly does, who it is for, how to install it with Tampermonkey and how to run and share a proof. Also called an email client preview, inbox preview or test across email clients guide.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1220);--ink:light-dark(#141726,#eef0f8);--mut:light-dark(#555a72,#a3a8c3);
+--line:light-dark(#e3e5ee,#272b44);--soft:light-dark(#f4f5fa,#171b2e);--acc:#d9431f;--accsoft:light-dark(#fde9e3,#3a1d16);--band:#c63d1c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+img{max-width:100%;height:auto;display:block}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+header.band{background:var(--band);color:#fff}
+header .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media(max-width:860px){header .in{grid-template-columns:minmax(0,1fr)}}
+.kick{font-weight:600;font-size:14px;opacity:.85;margin:0 0 10px}
+h1{font:700 clamp(34px,5vw,52px)/1.05 "IBM Plex Sans",system-ui,sans-serif;margin:0 0 14px}
+.lede{font-size:18px;line-height:1.55;margin:0 0 22px;max-width:36em;opacity:.95}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:10px;font-weight:600;text-decoration:none;background:#fff;color:var(--bandink)}
+.btn.ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.6)}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;padding:0;list-style:none}
+.facts li{font-size:14px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14)}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5;overflow-x:auto;white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;color:var(--mut);font-weight:500;font-size:15px;padding:8px 12px;border-radius:8px}
+nav.scroll a:hover{background:var(--soft);color:var(--ink)}
+h2{font:700 clamp(26px,3.2vw,34px)/1.12 "IBM Plex Sans",system-ui,sans-serif;margin:0 0 8px}
+.sub{color:var(--mut);margin:0 0 26px;max-width:62ch}
+section.alt{background:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:20px}
+section.alt .card{background:var(--bg)}
+.card h3{margin:0 0 6px;font-size:18px;line-height:1.3}
+.card p{margin:0;color:var(--mut)}
+.card .tag{display:inline-block;font-size:13px;font-weight:600;color:var(--acc);background:var(--accsoft);border-radius:6px;padding:2px 8px;margin-bottom:10px}
+ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:12px;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;display:grid;place-items:center}
+ol.steps .h{display:block;font-size:17px;font-weight:600;margin-bottom:2px}
+ol.steps span{color:var(--mut)}ol.steps .h{color:var(--ink)}
+code{font:500 14px "IBM Plex Mono",ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+.note{border-left:4px solid var(--acc);background:var(--accsoft);padding:12px 16px;border-radius:0 10px 10px 0;margin:20px 0 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+figure img{border-radius:12px;border:1px solid var(--line)}
+figcaption{color:var(--mut);font-size:14px;margin-top:8px}
+details{border:1px solid var(--line);border-radius:12px;padding:0 18px;background:var(--bg);margin-bottom:10px}
+summary{cursor:pointer;font-weight:600;padding:14px 0;min-height:44px}
+details p{margin:0 0 14px;color:var(--mut)}
+footer.band{border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+.draft{background:#fff3c4;color:#4a3b00;text-align:center;font-size:14px;padding:8px 16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+:root{--bandink:#a8331a}
+html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+header.band{background:var(--soft);color:var(--ink);border-bottom:1px solid var(--line)}
+header .kick{color:var(--acc);opacity:1}
+header .lede{color:var(--mut);opacity:1}
+header .btn{background:var(--acc);color:#fff}
+header .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+header .btn:focus-visible{outline-color:var(--acc)}
+header .facts li{background:var(--bg);border:1px solid var(--line);color:var(--mut)}
+header .mock{box-shadow:0 12px 32px -18px rgba(20,23,38,.35);border:1px solid var(--line)}
+.demo{margin:0 0 26px;max-width:880px}
+.dv{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#fff;aspect-ratio:1280/728}
+.dv video{width:100%;height:100%;display:block;cursor:pointer}
+.ff{position:absolute;top:10px;right:10px;font-size:13px;font-weight:600;background:rgba(20,23,38,.8);color:#fff;padding:4px 10px;border-radius:999px}
+.dc{display:flex;align-items:center;gap:12px;margin-top:10px}
+.dpb{min-width:72px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
+.dpb:focus-visible,.ch:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.dt{flex:1;height:24px;position:relative;cursor:pointer}
+.dt::before{content:"";position:absolute;left:0;right:0;top:10px;height:4px;border-radius:2px;background:var(--line)}
+.df{position:absolute;left:0;top:10px;height:4px;border-radius:2px;background:var(--acc);width:0}
+.dlen{color:var(--mut);font-size:14px}
+.chs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ch{font:500 14px "IBM Plex Sans",system-ui,sans-serif;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--mut);cursor:pointer}
+.ch.on{border-color:var(--acc);color:var(--acc);background:var(--accsoft)}
+.dlink{position:relative;display:block;max-width:880px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}.dlink span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--acc);color:#fff;font-weight:600;padding:12px 22px;border-radius:999px;text-decoration:none}
+.dnote{color:var(--mut);font-size:14px;margin:10px 0 0}
+.howto{display:block;width:100%;max-width:640px;margin-top:12px;border-radius:10px;border:1px solid var(--line)}
+header figcaption{color:var(--mut)!important}
+header figure img{box-shadow:0 12px 32px -18px rgba(20,23,38,.35)}
+</style></head><body>
+<div class="draft">Draft for review. Not yet shared with users.</div>
+<header class="band"><div class="in">
+<div><p class="kick">Bluecore &times; InsiderOne · Proofly</p><h1>See your InsiderOne email in every inbox</h1><p class="lede">Real email client previews, built into the InsiderOne email editor. Check how your campaign renders across Gmail, Outlook, Apple Mail and more, on desktop, mobile and in dark mode, before it reaches a single inbox.</p>
+<div class="cta"><a class="btn" href="https://triggermail.github.io/BlueOne/tools/proofly/installation/proofly-preprod.user.js" target="_blank" rel="noopener">Install Proofly</a><a class="btn ghost" href="#install">Setup steps</a></div><ul class="facts"><li>34 email clients by default, up to 50</li><li>Chrome, Edge or Brave</li></ul></div>
+<div><div class="mock" role="img" aria-label="Illustration of the Proofly results panel showing email renders in six email clients">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Proofly · Test across email clients</span></div>
+<div class="tools"><span class="chip on">All</span><span class="chip">Desktop</span><span class="chip">Mobile</span><span class="chip">Webmail</span><span class="chip">Dark mode</span><span class="chip link">Copy public link</span></div>
+<div class="tiles"><div class="t"><div class="mail ok"><i></i><i></i><i class="s"></i><i></i></div><b>Gmail</b><span>Desktop</span></div><div class="t"><div class="mail warn"><i></i><i></i><i class="s"></i><i></i></div><b>Outlook 2021</b><span>Windows</span></div><div class="t"><div class="mail ok"><i></i><i></i><i class="s"></i><i></i></div><b>Apple Mail</b><span>macOS</span></div><div class="t"><div class="mail ok"><i></i><i></i><i class="s"></i><i></i></div><b>iPhone 15</b><span>iOS dark</span></div><div class="t"><div class="mail ok"><i></i><i></i><i class="s"></i><i></i></div><b>Gmail app</b><span>Android</span></div><div class="t"><div class="mail ok"><i></i><i></i><i class="s"></i><i></i></div><b>Outlook.com</b><span>Webmail</span></div></div></div>
+<style>
+.mock{background:#fff;color:#141726;border-radius:16px;box-shadow:0 24px 60px -24px rgba(0,0,0,.55);overflow:hidden}
+.mock .bar{display:flex;align-items:center;gap:6px;padding:10px 14px;background:#f1f2f7;font-size:13px;color:#555a72}
+.mock .dot{width:10px;height:10px;border-radius:50%;background:#d5d8e4}.mock .ttl{margin-left:8px;font-weight:600}
+.mock .tools{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 4px}
+.mock .chip{font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid #e3e5ee;color:#555a72}
+.mock .chip.on{background:#e4502f;border-color:#e4502f;color:#fff}.mock .chip.link{margin-left:auto;color:#e4502f;border-color:#f3c3b6}
+.mock .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px 14px 16px}
+.mock .t{border:1px solid #e3e5ee;border-radius:10px;padding:8px;font-size:12.5px;line-height:1.3}
+.mock .t b{display:block;margin-top:6px}.mock .t span{color:#555a72}
+.mock .mail{height:78px;border-radius:6px;background:#fff7f4;padding:8px;display:grid;gap:5px;align-content:start;border:1px solid #f6e1da}
+.mock .mail i{display:block;height:7px;border-radius:4px;background:#e9c9bf}.mock .mail i.s{height:20px;background:#e4502f;opacity:.85}
+.mock .mail i:nth-child(2){width:70%}.mock .mail i:nth-child(4){width:50%}
+.mock .mail.warn i.s{width:55%;background:#c9a227}
+.mock .t:nth-child(4) .mail{background:#1d2030;border-color:#2b2f45}.mock .t:nth-child(4) .mail i{background:#454a66}
+@media(max-width:480px){.mock .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></div>
+</div></header>
+<nav class="scroll" aria-label="Sections"><a href="#what">What it does</a><a href="#who">Who it's for</a><a href="#install">Install</a><a href="#use">How to use it</a><a href="#faq">FAQ</a></nav>
+<section class="band" id="what"><div class="in"><h2>Real email client renders, without leaving InsiderOne</h2><p class="sub">Proofly renders the same HTML InsiderOne would send, with personalization filled in for a customer from your campaign's segment, so what you check is what your customers get.</p><div class="grid"><div class="card"><h3>One-click proof</h3><p>Click <b>Preview with Proofly</b> on the email Design step. Proofs appear in a panel over InsiderOne as each email client finishes.</p></div><div class="card"><h3>Real clients and devices</h3><p>Desktop apps, mobile apps and webmail, in light and dark mode. 34 clients are selected by default.</p></div><div class="card"><h3>Pick your clients</h3><p>Choose exactly which email clients to render for each test, up to 50.</p></div><div class="card"><h3>Filter and inspect</h3><p>Narrow the results by device, operating system, email client or dark mode, and open any proof at full size.</p></div><div class="card"><h3>Public preview link</h3><p>Copy a link to the renders and send it to a reviewer who does not have InsiderOne access.</p></div><div class="card"><h3>Re-render one proof</h3><p>Refresh a single email client's proof without running the whole test again.</p></div><div class="card"><h3>Personalization included</h3><p>Each proof uses a customer from the campaign's segment, or your test profile when the segment has no one, so custom templates render the way recipients see them.</p></div><div class="card"><h3>Automatic updates</h3><p>New releases reach you on their own. There is nothing to reinstall.</p></div></div></div></section>
+<section class="band alt" id="who"><div class="in"><h2>Built for the teams moving campaigns to InsiderOne</h2><p class="sub">Proofly brings the Bluecore "Test Across Email Clients" check into InsiderOne.</p><div class="grid"><div class="card"><h3>Marketers and partners</h3><p>QA how an email looks across inboxes before launch, and share a link for sign-off.</p></div><div class="card"><h3>Campaign builders</h3><p>Catch layout, font, image and dark mode problems while you build, in the same screen.</p></div><div class="card"><h3>InsiderOne teams</h3><p>Review rendering for complex custom HTML and Liquid templates during migration.</p></div></div></div></section>
+<section class="band" id="install"><div class="in"><h2>Install once, in about 2 minutes</h2><p class="sub">You need <b>Google Chrome</b>, <b>Microsoft Edge</b> or <b>Brave</b>, and access to the InsiderOne panel. Proofly runs inside a free browser extension called Tampermonkey.</p><ol class="steps"><li><div><span class=h>Add Tampermonkey to your browser</span><span>Install it from the <a href="https://chromewebstore.google.com/detail/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener">Chrome Web Store</a> (works in Edge and Brave too) and pin it to your toolbar.</span></div></li><li><div><span class=h>Allow user scripts</span><span>Open <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>) and turn on <b>Developer mode</b> at the top right. Then click <b>Details</b> on Tampermonkey and turn on <b>Allow User Scripts</b>.<img class="howto" src="assets/allow-user-scripts.gif" width="640" height="360" alt="Animation: on the Extensions page, Developer mode is switched on at the top right, then Details on Tampermonkey is opened and Allow User Scripts is switched on" loading="lazy"></span></div></li><li><div><span class=h>Open the Proofly install link</span><span>Open <a href="https://triggermail.github.io/BlueOne/tools/proofly/installation/proofly-preprod.user.js" target="_blank" rel="noopener">the Proofly install link</a>. Tampermonkey opens its install page for Proofly.</span></div></li><li><div><span class=h>Click Install</span><span>Proofly appears in the Tampermonkey dashboard, switched on.</span></div></li><li><div><span class=h>Reload InsiderOne</span><span>Open any email campaign and go to its Design step. The <b>Preview with Proofly</b> button sits next to <b>Preview and Test Message</b>.</span></div></li></ol><p class="note">Updates are automatic. To get a new version right away, open Tampermonkey, then Proofly, then <b>Check for updates</b>.</p></div></section>
+<section class="band alt" id="use"><div class="in"><h2>From one click to every inbox</h2><div class="demo"><a class="dlink" href="https://drive.google.com/file/d/1y28dzzK1_6ID1T54Iy_z10NRAEtagY8F/view?usp=sharing" target="_blank" rel="noopener"><img src="assets/proofly-demo-poster.jpg" width="1280" height="728" alt="Proofly results panel in InsiderOne showing email client proofs"><span>Watch the demo</span></a></div><ol class="steps"><li><div><span class=h>Open the campaign's Design step</span><span>Open an email campaign in InsiderOne and go to <b>Design</b>.</span></div></li><li><div><span class=h>Click Preview with Proofly</span><span>Keep the default email clients or choose your own, then start the test.</span></div></li><li><div><span class=h>Wait for the renders</span><span>Proofs fill in as each client finishes, usually within a few minutes.</span></div></li><li><div><span class=h>Review each client</span><span>Check layout, images, fonts, buttons and dark mode. Use the filters to focus on one device or client, and open any proof full size.</span></div></li><li><div><span class=h>Share for sign-off</span><span>Copy the public preview link and send it to your reviewer.</span></div></li><li><div><span class=h>Fix and check again</span><span>After you edit the email, run a new proof. To refresh only one client, re-render that proof.</span></div></li></ol><p class="note">Choose only the email clients you need for each test, and re-render a single proof when only that one needs refreshing.</p></div></section>
+<section class="band" id="faq"><div class="in"><h2>Questions and limits</h2><p class="sub">Proofly covers how an email renders across email clients.</p><details><summary>I don&#x27;t see the Proofly button.</summary><p>Check that Tampermonkey and Proofly are both switched on and that Allow User Scripts is on, then reload the InsiderOne page. The button appears only on an email campaign's Design step.</p></details><details><summary>Which customer does the proof show?</summary><p>A customer picked from the campaign's segment, so personalization and product recommendations render as InsiderOne fills them in. If the segment is empty, Proofly uses your test profile.</p></details><details><summary>Does it send an email to anyone?</summary><p>No. Proofly takes the email InsiderOne has already rendered and creates the proofs from it. No test email is sent.</p></details><details><summary>Does it check links or spam scores?</summary><p>No. Proofly checks rendering only. Use InsiderOne's Spam Test for deliverability.</p></details><details><summary>Which browsers are supported?</summary><p>Chrome, Edge and Brave. Safari and Firefox are not supported.</p></details><details><summary>Who can open a public preview link?</summary><p>Anyone you send it to, without an InsiderOne login. Share it only with people who should see the campaign.</p></details></div></section>
+<footer class="band"><div class="in">Proofly is part of BlueOne, built by the Bluecore Campaign Services team for InsiderOne. Questions or feedback: contact your Bluecore or InsiderOne point of contact.</div></footer>
+</body></html>
