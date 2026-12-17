@@ -2,10 +2,11 @@
 node_modules/
 *.log
 
-# Videos are never committed. Demo videos live on Google Drive and are linked from the docs.
+# Videos are not committed, except the Proofly demo in tools/proofly/assets/video/.
 *.mp4
 *.mov
 *.m4v
 *.webm
 *.avi
 *.mkv
+!tools/proofly/assets/video/*.mp4
