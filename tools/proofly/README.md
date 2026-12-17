@@ -17,7 +17,7 @@ Part of [BlueOne](https://github.com/TriggerMail/BlueOne), under `tools/proofly/
   userscript at `/proofly.user.js` (legacy install URL).
 - **`setup.sh`** - one-command deploy/setup for the proxy on Google Cloud Run.
 - **`installation/`** - the install page and the build that publishes the userscript on GitHub Pages (see below).
-- **`docs/`** - overview, technical documentation and demo pages; `SECURITY.md` (security model) and `SECURITY-RUNBOOK.md` (rotation and hardening steps).
+- **`docs/`** - overview, technical documentation and user guide (demo video in `assets/video/`); `SECURITY.md` (security model) and `SECURITY-RUNBOOK.md` (rotation and hardening steps).
 - `scripts/` - admin scripts: purge a leaked secret, GitHub branch protection, GCP audit, alerts.
 - `test/` - proxy and userscript tests (`npm test`, run from this folder).
 - CI: `.github/workflows/proofly-security.yml` at the repo root (secret scan, tests, audit) runs only when `tools/proofly/` changes.

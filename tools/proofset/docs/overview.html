@@ -212,7 +212,7 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
         <span class="chip hot"><b>Beyond</b> Bluecore</span>
         <span class="chip"><b>Any</b> segment, any time</span>
         <span class="chip"><b>8</b> customers at a glance</span>
-        <span class="chip"><b>Unique</b> vs similar sort</span>
+        <span class="chip"><b>Designs</b> at a glance</span>
         <span class="chip"><b>Desktop</b> + mobile</span>
       </div>
     </div>
@@ -229,7 +229,7 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
   <section class="sec" id="family" aria-labelledby="fam-h">
     <div class="sec-head"><div class="eyebrow"><span class="no">01</span> Part of the Proofly family</div><h2 id="fam-h">Proofly checks how an email renders. ProofSet checks who it renders for.</h2><p>ProofSet is a sibling of Proofly. Each covers a different half of email QA in IO, and together they bring Bluecore's proofing workflow into the InsiderOne panel. They ship separately today and may be combined later.</p></div>
     <div class="fam">
-      <div class="card"><div class="k">Proofly</div><h3>Across email clients</h3><p>One email, rendered in ~50+ real clients, devices and dark mode, so layout issues show before launch. <a href="../../proofly/docs/overview.html" target="_blank" rel="noopener">Read the Proofly Overview</a></p></div>
+      <div class="card"><div class="k">Proofly</div><h3>Across email clients</h3><p>One email, rendered in 34 real email clients by default (up to 50), across devices and dark mode, so layout issues show before launch. <a href="../../proofly/docs/overview.html" target="_blank" rel="noopener">Read the Proofly Overview</a></p></div>
       <div class="plus" aria-hidden="true">+</div>
       <div class="card me"><div class="k">ProofSet</div><h3>Across customers</h3><p>One template, rendered for many customers at once, so personalization, dynamic content and fallbacks can be checked together.</p></div>
     </div>
@@ -242,9 +242,9 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
       <div class="lim"><span class="x">1</span><div><h3>No multi-variant proofs in one view</h3><p>There is no way to preview many personalized variants together, so it is hard to tell whether a template works well for everyone or only for the one profile being previewed.</p></div></div>
       <div class="ans"><div><h3>Many proofs, side by side</h3><p>ProofSet renders a sample of customers from the segment together, 8 at a time, with more on demand. Broken personalization, empty product blocks and missing fallbacks stand out at a glance.</p></div></div>
       <div class="lim"><span class="x">2</span><div><h3>Content and links need a test send</h3><p>Checking copy, links and other content for real customers means sending the email as a test and reviewing it in an inbox.</p></div></div>
-      <div class="ans"><div><h3>Review content and links in the panel</h3><p>Every proof is the rendered email for that customer. Read the content in the Preview Proof modal and open any proof in a new tab to check its links, with no test email sent.</p></div></div>
+      <div class="ans"><div><h3>Review content and links in the panel</h3><p>Every proof is the rendered email for that customer. Read the content in the Preview Proof modal, or open the proof's own page in a new tab to click through its links, with no test email needed.</p></div></div>
       <div class="lim"><span class="x">3</span><div><h3>No test send as a previewed customer</h3><p>While previewing, there is no way to send the test email as any chosen customer to see that exact version in an inbox.</p></div></div>
-      <div class="ans soon"><div><h3>Test send as any customer <span class="badge">Coming soon</span></h3><p>Send a test of the exact proof being reviewed, as that customer, straight from the proof set. See Coming soon below.</p></div></div>
+      <div class="ans"><div><h3>Test send as any customer</h3><p>From a proof's page, send a test email of that exact proof, personalized as that customer, to up to 15 recipients.</p></div></div>
     </div>
   </section>
 
@@ -253,9 +253,9 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
     <div class="grid3">
       <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><h3>Proof set view</h3><p>Proofs for a sample of customers in the segment, shown together in a grid inside the IO panel.</p></div>
       <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg></div><h3>Load more proofs</h3><p>Proofs arrive 8 at a time. Load more proofs brings in the next batch when you want a wider check.</p></div>
-      <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg></div><h3>Design summary</h3><p>Shows the estimated template size, each proof's size, and how many distinct designs appear across the sampled customers.</p></div>
+      <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg></div><h3>Designs at a glance</h3><p>Each distinct version of the email gets a letter and colour (Design A, B, C), with the proof count, the template size and the audience size of the segment.</p></div>
       <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/></svg></div><h3>Same sample while you edit</h3><p>The current sample is kept for your browser session, so the same customers stay in view while you edit and re-check.</p></div>
-      <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></div><h3>Preview Proof modal</h3><p>Open any proof full size, switch between desktop and mobile views, or open it in a new tab to click through its links.</p></div>
+      <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></div><h3>Preview Proof modal and proof page</h3><p>Open any proof full size in desktop or mobile view. Open it as its own page to click its links, copy a link for colleagues who use ProofSet, or send a test email.</p></div>
       <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v6c0 4.4 3.4 7.4 8 8 4.6-.6 8-3.6 8-8V7z"/></svg></div><h3>Native to IO</h3><p>Follows IO's look and feel and runs only inside the InsiderOne panel. No Bluecore systems are involved.</p></div>
     </div>
   </section>
@@ -267,7 +267,7 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
       <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15 15.5c.6-.3 1.3-.5 2-.5 2.2 0 4 1.8 4 4"/></svg></div><h3>Preview any segment</h3><p>Use Change audience to search segments by name or ID, or paste a segment link. Bluecore only showed the audience attached to the campaign. Reset returns you to the campaign's default segment.</p></div>
       <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></div><h3>Quick refresh</h3><p>Refresh Proofs re-renders the set with new customers in seconds, so you can sample more of the segment.</p></div>
       <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="m9 6-6 6 6 6"/><path d="m15 6 6 6-6 6"/></svg></div><h3>Slider in the Preview Proof modal</h3><p>Open a proof full size, then step to the next or previous customer (2 / 8) without closing the modal.</p></div>
-      <div class="card feat wide"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h10"/><path d="M4 12h7"/><path d="M4 18h4"/><path d="m17 8 3-3 3 3" transform="translate(-3 0)"/><path d="M17 5v14" transform="translate(-3 0)"/></svg></div><h3>Sort designs</h3><p>Switch between Unique first and Similar together. Each proof is tagged Unique or Shared by N, so outliers such as a broken fallback stand out straight away.</p></div>
+      <div class="card feat wide"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h10"/><path d="M4 12h7"/><path d="M4 18h4"/><path d="m17 8 3-3 3 3" transform="translate(-3 0)"/><path d="M17 5v14" transform="translate(-3 0)"/></svg></div><h3>Designs you can tell apart</h3><p>Proofs are ordered by design, A first. Hover a design badge to see how it differs from Design A (text or images), and use the Design dropdown to show just one design, so a broken fallback stands out straight away.</p></div>
     </div>
     <div class="tablewrap">
       <table>
@@ -277,7 +277,7 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
           <tr><td>Segment to preview</td><td>Campaign audience only</td><td><b>Any segment, with reset to default</b></td></tr>
           <tr><td>Re-sample customers</td><td>Slower</td><td><b>Quick refresh</b></td></tr>
           <tr><td>Navigate customers in the enlarged proof</td><td>No</td><td><b>Slider in the modal</b></td></tr>
-          <tr><td>Sort by unique and similar designs</td><td>No</td><td><b>Unique first or Similar together</b></td></tr>
+          <tr><td>Tell different designs apart</td><td>No</td><td><b>Lettered designs, ordered and filterable</b></td></tr>
         </tbody>
       </table>
     </div>
@@ -288,30 +288,30 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
     <div class="card">
       <ol class="steps">
         <li><b>Adopt a monkey (Tampermonkey)</b><span>No monkey, no ProofSet. Grab it from the <a href="https://chromewebstore.google.com/detail/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener">Chrome Web Store</a> and pin it to your toolbar. Already a Proofly user? Your monkey has already moved in and been fed, so skip ahead to step 3.</span></li>
-        <li><b>Allow user scripts</b><span>Proofly users: done this already, keep scrolling. Everyone else: open <code class="k">chrome://extensions</code>, then Tampermonkey's Details, and turn on Allow User Scripts (older Chrome: Developer mode).</span></li>
+        \1open <code class=\"k\">chrome://extensions</code> and turn on Developer mode at the top right, then open Tampermonkey's Details and turn on Allow User Scripts.</span></li>
         <li><b>Open the ProofSet install link</b><span>Open <a href="https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js" target="_blank" rel="noopener">the ProofSet install link</a>. Tampermonkey shows the ProofSet script.</span></li>
         <li><b>Click Install</b><span>ProofSet appears in Tampermonkey's dashboard as enabled, next to Proofly if you use both.</span></li>
         <li><b>Reload InsiderOne</b><span>Open any email campaign and go to the Design step. The ProofSet button appears in the footer, next to Preview and Test Message.</span></li>
       </ol>
-      <p class="note">ProofSet and Proofly are separate scripts. Install one or both; they do not interfere with each other. Updates are automatic.</p>
+      <p class="note">ProofSet and Proofly are separate scripts. Install one or both; they do not interfere with each other. Updates are automatic. For a step-by-step version to share, see the <a href="user-guide/" target="_blank" rel="noopener">ProofSet user guide</a>.</p>
     </div>
   </section>
 
   <section class="sec" id="usage" aria-labelledby="u-h">
-    <div class="sec-head"><div class="eyebrow"><span class="no">06</span> Using ProofSet</div><h2 id="u-h">Check a template for everyone in eight steps</h2></div>
+    <div class="sec-head"><div class="eyebrow"><span class="no">06</span> Using ProofSet</div><h2 id="u-h">One email, every customer</h2></div>
     <div class="card">
       <ol class="steps alt">
         <li><b>Open an email campaign in IO</b><span>Go to the Design step of a campaign whose template uses personalization, dynamic content or product recommendations.</span></li>
         <li><b>Click ProofSet</b><span>The button sits in the footer next to Preview and Test Message. ProofSet shows "Here's a sample of what your customers in &lt;segment&gt; will receive" and starts rendering proofs.</span></li>
         <li><b>Pick a segment (optional)</b><span>Open Change audience and search by segment name or ID, or paste a segment link. Click Reset to go back to the campaign's default segment.</span></li>
         <li><b>Scan the first 8 proofs</b><span>Compare them side by side. Look for empty fields, broken fallbacks, wrong products, odd copy lengths and missing images.</span></li>
-        <li><b>Sort the designs</b><span>Choose Unique first to surface outliers, or Similar together to group matching designs.</span></li>
+        <li><b>Compare the designs</b><span>Proofs are ordered by design, A first. Hover a badge to see how a design differs, or pick one from the Design dropdown.</span></li>
         <li><b>Load more proofs</b><span>Bring in the next batch of 8 when the segment is large or varied.</span></li>
-        <li><b>Enlarge a proof</b><span>Open the Preview Proof modal, switch between desktop and mobile, and use the arrows to move between customers. Open a proof in a new tab to click through its links.</span></li>
+        <li><b>Enlarge a proof</b><span>Open the Preview Proof modal, switch between desktop and mobile, and use the arrows to move between customers. Open the proof page to click its links, share it or send a test email.</span></li>
         <li><b>Fix, then re-check or refresh</b><span>After editing the template, review the same sample again, or click Refresh Proofs to test a new set of customers.</span></li>
       </ol>
     </div>
-    <div class="shots-h"><div class="tag">See it in action</div><h3>What ProofSet looks like in IO</h3></div>
+    <div class="shots-h"><div class="tag">See it in action</div><h3>What ProofSet looks like in IO</h3><p class="note">Screenshots are from an earlier release: design badges now show letters (Design A, B, C) instead of Shared by N.</p></div>
     <div class="shots">
       <figure class="shot">
         <div class="chrome"><i></i><i></i><i></i><span>InsiderOne · Email design</span></div>
@@ -320,8 +320,8 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
       </figure>
       <figure class="shot">
         <div class="chrome"><i></i><i></i><i></i><span>ProofSet · Proof grid</span></div>
-        <button class="zoom" type="button" aria-label="View larger screenshot"><img src="shots/grid.jpg" width="1600" height="860" alt="ProofSet grid of four customer proofs with Shared by 2 badges, template size and distinct design count" loading="lazy"><span class="zi" aria-hidden="true">View larger</span></button>
-        <figcaption><span class="n">2</span><span>The proof grid: a sample of customers in the segment, with template size, distinct designs and a badge on each proof.</span></figcaption>
+        <button class="zoom" type="button" aria-label="View larger screenshot"><img src="shots/grid.jpg" width="1600" height="860" alt="ProofSet grid of four customer proofs with design badges and template size" loading="lazy"><span class="zi" aria-hidden="true">View larger</span></button>
+        <figcaption><span class="n">2</span><span>The proof grid: a sample of customers in the segment, with template size and a design badge on each proof.</span></figcaption>
       </figure>
       <figure class="shot">
         <div class="chrome"><i></i><i></i><i></i><span>ProofSet · Change audience</span></div>
@@ -329,19 +329,9 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
         <figcaption><span class="n">3</span><span><b>Change audience</b> to preview any segment: search by name or ID, or paste a segment link.</span></figcaption>
       </figure>
       <figure class="shot">
-        <div class="chrome"><i></i><i></i><i></i><span>ProofSet · Unique first</span></div>
-        <button class="zoom" type="button" aria-label="View larger screenshot"><img src="shots/unique.jpg" width="1600" height="860" alt="Proofs sorted Unique first, each tagged Unique" loading="lazy"><span class="zi" aria-hidden="true">View larger</span></button>
-        <figcaption><span class="n">4</span><span><b>Unique first</b> brings one-off designs to the front, so outliers are easy to spot.</span></figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="chrome"><i></i><i></i><i></i><span>ProofSet · Similar together</span></div>
-        <button class="zoom" type="button" aria-label="View larger screenshot"><img src="shots/similar.jpg" width="1600" height="860" alt="Proofs sorted Similar together, grouped with Shared by 3 badges" loading="lazy"><span class="zi" aria-hidden="true">View larger</span></button>
-        <figcaption><span class="n">5</span><span><b>Similar together</b> groups customers who receive the same design.</span></figcaption>
-      </figure>
-      <figure class="shot">
         <div class="chrome"><i></i><i></i><i></i><span>ProofSet · Preview Proof</span></div>
         <button class="zoom" type="button" aria-label="View larger screenshot"><img src="shots/modal.jpg" width="1600" height="860" alt="Preview Proof modal for one customer with desktop and mobile toggle, open in new tab and 2 of 8 navigation" loading="lazy"><span class="zi" aria-hidden="true">View larger</span></button>
-        <figcaption><span class="n">6</span><span>The <b>Preview Proof</b> modal: desktop or mobile view, open in a new tab, and arrows to move between customers.</span></figcaption>
+        <figcaption><span class="n">4</span><span>The <b>Preview Proof</b> modal: desktop or mobile view, open in a new tab, and arrows to move between customers.</span></figcaption>
       </figure>
     </div>
     <div class="callout"><div class="tag">Tip</div><p class="note">Run ProofSet to confirm the content is right for every customer, then run Proofly to confirm it renders well in every email client.</p></div>
@@ -350,8 +340,8 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
   <section class="sec" id="roadmap" aria-labelledby="fs-h">
     <div class="sec-head"><div class="eyebrow"><span class="no">07</span> Future features</div><h2 id="fs-h">Coming soon</h2></div>
     <div class="future">
-      <div class="card"><div class="tag">Test send</div><h3>Send a test as any customer</h3><p>While reviewing a proof set, send a test email as any previewed customer, so the exact version on screen lands in an inbox. Closes gap 3.</p></div>
-      <div class="card"><div class="tag">Sharing</div><h3>Shareable links</h3><p>A review link for the whole proof set or for a single proof, so stakeholders can sign off without building the preview themselves. Secure by default, with IO login required.</p></div>
+      <div class="card"><div class="tag">Proofly in ProofSet</div><h3>Test any customer across email clients</h3><p>Pick any customer from the proof set and run Proofly on that exact proof, so you can check how a specific customer's email renders in Gmail, Outlook, Apple Mail and more without leaving ProofSet.</p></div>
+      <div class="card"><div class="tag">Compare</div><h3>Bluecore and IO side by side</h3><p>Proofs from Bluecore and IO for the same customer next to each other, once IO holds the same customer and product data as Bluecore.</p></div>
     </div>
     <p class="note">Longer term, ProofSet may become part of IO natively or ship as a browser extension, replacing the Tampermonkey install.</p>
     <p class="note">Have a feature request? Log it in the <a href="https://docs.google.com/spreadsheets/d/1V2K06hcdnkP6yGeQLnHGQFmDeB8xPnkgwsRoBWGTTUY/edit?gid=2027838794#gid=2027838794" target="_blank" rel="noopener">ProofSet feedback sheet</a>.</p>
@@ -360,10 +350,10 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
   <section class="sec" id="faq" aria-labelledby="q-h">
     <div class="sec-head"><div class="eyebrow"><span class="no">08</span> FAQ</div><h2 id="q-h">Questions and limitations</h2></div>
     <div>
-      <details open><summary>Does ProofSet send any emails?</summary><p>No. Proofs are rendered inside the IO panel. Test sending as a customer is on the roadmap.</p></details>
+      <details open><summary>Does ProofSet send any emails?</summary><p>Only when you ask it to. Proofs are rendered inside the IO panel; Send test email on a proof's page sends that proof to the recipients you enter.</p></details>
       <details><summary>Does it use Mailgun or Proofly's preview credits?</summary><p>No. ProofSet builds on IO's own preview. Client rendering checks remain with Proofly.</p></details>
       <details><summary>Why does the sample stay the same after I edit?</summary><p>The sample is kept for your browser session so you can compare before and after. Click Refresh Proofs for a new sample.</p></details>
-      <details><summary>Can I preview a segment other than the campaign's?</summary><p>Yes. Choose any segment from the dropdown. Reset takes you back to the campaign's default segment.</p></details>
+      <details><summary>Can I preview a segment other than the campaign's?</summary><p>Yes. Use Change audience to pick any segment. Reset takes you back to the campaign's default segment.</p></details>
       <details><summary>Can I compare Bluecore and IO proofs side by side?</summary><p>Not yet. That comparison is planned for later, once IO holds the same customer and product data as Bluecore.</p></details>
       <details><summary>The ProofSet button does not appear</summary><p>Make sure you are on the Design step of an email campaign. Check that Tampermonkey and ProofSet are both enabled and that Allow User Scripts is on, then hard-refresh the IO page.</p></details>
       <details><summary>Where do feedback and bugs go?</summary><p>Log them in the <a href="https://docs.google.com/spreadsheets/d/1V2K06hcdnkP6yGeQLnHGQFmDeB8xPnkgwsRoBWGTTUY/edit?gid=2027838794#gid=2027838794" target="_blank" rel="noopener">ProofSet feedback sheet</a> or message <a href="https://blue-core.slack.com/team/U02P64KDH55" target="_blank" rel="noopener">Aditya</a> on Slack.</p></details>
@@ -371,7 +361,8 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
   </section>
 
   <footer>
-    <span>ProofSet: Overview</span>
+    <span>ProofSet: Overview · v1.3.1</span>
+    <a href="user-guide/" target="_blank" rel="noopener">User guide</a>
     <a href="../../proofly/docs/overview.html" target="_blank" rel="noopener">Proofly Overview</a>
     <a href="https://docs.google.com/spreadsheets/d/1V2K06hcdnkP6yGeQLnHGQFmDeB8xPnkgwsRoBWGTTUY/edit?gid=2027838794#gid=2027838794" target="_blank" rel="noopener">Feedback sheet</a>
   </footer>
