@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.35
+
+- Email differences are shown on request instead of on hover. Designs whose proofs differ only by email address have an **@** in their badge ("(A) 4 proofs @"). Click the badge to mark the addresses in IO orange in every proof of that design and glide each proof to its address; click again (or press Esc) to put them back. Each design is turned on and off on its own. Hovering a proof only outlines its design again.
+
 ## Pre-prod 1.2.34
 
 - Design tooltip: "Only the email address differs." (was "Only the email address changes between these proofs.").

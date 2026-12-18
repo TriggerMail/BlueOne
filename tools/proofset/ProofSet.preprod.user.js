@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.34
+// @version      1.2.35
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.34';
+  const VERSION = '1.2.35';
   // The install file on the BlueOne GitHub Pages site (a small loader; its header carries @version).
   const UPDATE_URL = IS_PROD
     ? 'https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js'
@@ -1129,6 +1129,10 @@
   .ps-dz{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 3px;border-radius:12px;background:#fff;border:1px solid #fff;box-shadow:0 0 0 1px #c9d3f9;font-size:12px;font-weight:600;color:#2c3546;line-height:1;white-space:nowrap}
   .ps-dz i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:var(--dc);color:#fff;font-size:11px}
   .ps-dz.solo{font-weight:500;color:#656f85;box-shadow:0 0 0 1px #e1e5ea}
+  .ps-dz.em{cursor:pointer}
+  .ps-dz.em b{font-weight:700;color:#e48818}
+  .ps-dz.em:hover{box-shadow:0 0 0 1px #e48818}
+  .ps-dz.em.on{background:#ffefde;border-color:#ffefde;box-shadow:0 0 0 1px #e48818}
   .ps-dsel{height:30px;border:1px solid #c9d0d9;border-radius:4px;padding:0 8px;font-family:inherit;font-size:13px;color:#2c3546;background:#fff}
   .ps-dnote{padding:8px 12px 0;font-size:12px;color:#656f85}
   .ps-dnote:empty{display:none}
@@ -2183,7 +2187,7 @@
               : d.imgDiff ? `Some images differ from Design ${refD.letter}.`
                 : `Looks the same as Design ${refD.letter}; only an image file name differs.`);
         }
-        if (d.emailOnly) lines.push('Only the email address differs.');
+        if (d.emailOnly) lines.push('Only the email address differs.', `Click to ${grid._psEmailOn && grid._psEmailOn.has(d.letter) ? 'hide' : 'show'} where.`);
         return lines.join('\n');
       };
       const paintTips = () => document.querySelectorAll('[data-dl]').forEach((el) => {
@@ -2206,6 +2210,9 @@
       // Filter value: a design letter, or SOLO for every design with a single proof.
       const SOLO = '~solo';
       const inFilter = (d, f) => !f || (!!d && (f === SOLO ? d.n === 1 : d.letter === f));
+      // Designs whose email differences are being shown (toggled from their badge). Kept for Load more.
+      const emailOn = grid._psEmailOn || (grid._psEmailOn = new Set());
+      [...emailOn].forEach((l) => { const d = designs.find((x) => x.letter === l); if (!d || !d.emailOnly) emailOn.delete(l); });
       results.forEach((r, i) => {
         paintFlags(cards[i], flagsFor(r));
         const d = bySig.get(sigs[i]);
@@ -2217,7 +2224,12 @@
         const note = cards[i].querySelector('.ps-dnote');
         if (d && !view.test) {
           cards[i].style.setProperty('--dc', d.color);
-          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" data-dl="${d.letter}" title="${esc(designTip(d))}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
+          // Designs whose proofs differ only by email address: the badge is a button that shows where.
+          const em = !!cards[i]._psVaryEmails && cards[i]._psVaryEmails.size > 0 && d.emailOnly;
+          const onNow = em && emailOn.has(d.letter);
+          ver.innerHTML = em
+            ? `<span class="ps-dz em${onNow ? ' on' : ''}" role="button" tabindex="0" aria-pressed="${onNow}" style="--dc:${d.color}" data-dl="${d.letter}" data-em="${d.letter}" title="${esc(designTip(d))}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}. Show where the email address differs"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}<b aria-hidden="true">@</b></span>`
+            : `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" data-dl="${d.letter}" title="${esc(designTip(d))}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
           note.textContent = ''; // how the design differs lives only in the badge tooltip
         } else { ver.innerHTML = ''; note.textContent = ''; }
         if (!cards[i]._psHover) {
@@ -2228,16 +2240,45 @@
       });
 
       // Hovering a card outlines every proof with the same design (no dimming: proofs are already ordered by design).
-      // When those proofs differ only by email address, the addresses are marked in IO orange in each of
-      // them, and a card whose address sits below its visible part pans down to show it.
       function highlight(letter) {
         [...grid.querySelectorAll('.ps-card')].forEach((c) => {
           const on = !!letter && c._psDesign === letter;
           c.classList.toggle('ps-hl', on);
-          if (c._psVaryEmails && c._psVaryEmails.size) markEmails(c, on);
-          else if (c._psPan) markEmails(c, false);
         });
       }
+      // Clicking the badge of a design whose proofs differ only by email address marks those addresses
+      // in IO orange in every proof of that design, and each proof glides to its address. Click again
+      // (or Esc) to put them back. Only on request: nothing moves on hover.
+      const applyEmailMarks = () => {
+        [...grid.querySelectorAll('.ps-card')].forEach((c) => {
+          const want = emailOn.has(c._psDesign) && !!c._psVaryEmails && c._psVaryEmails.size > 0;
+          if (want || c._psMarkOn) { markEmails(c, want); c._psMarkOn = want; }
+        });
+        grid.querySelectorAll('.ps-dz.em').forEach((b) => {
+          const on = emailOn.has(b.dataset.em);
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', String(on));
+          const d = designs.find((x) => x.letter === b.dataset.em);
+          if (d) b.title = designTip(d);
+        });
+      };
+      const toggleEmail = (letter) => { if (emailOn.has(letter)) emailOn.delete(letter); else emailOn.add(letter); applyEmailMarks(); };
+      if (!grid._psEmClick) {
+        grid._psEmClick = true;
+        // On the grid (not each card) so it survives Load more; stops the card from opening the popup.
+        grid.addEventListener('click', (e) => { const b = e.target.closest('.ps-dz.em'); if (!b) return; e.stopPropagation(); grid._psToggleEmail(b.dataset.em); }, true);
+        grid.addEventListener('keydown', (e) => { const b = e.target.closest && e.target.closest('.ps-dz.em'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); grid._psToggleEmail(b.dataset.em); } });
+        const onEsc = (e) => {
+          if (!grid.isConnected) { document.removeEventListener('keydown', onEsc); return; }
+          if (e.key !== 'Escape' || !grid._psEmailOn.size || document.getElementById('ps-zoom')) return;
+          grid._psEmailOn.clear();
+          grid._psApplyEmail();
+        };
+        document.addEventListener('keydown', onEsc);
+      }
+      grid._psToggleEmail = toggleEmail; // latest designs after Load more
+      grid._psApplyEmail = applyEmailMarks;
+      setTimeout(applyEmailMarks, 0); // proofs added by Load more join a design that is on
 
       // One view: every proof ordered by design (A first, then B, C, ...; failed proofs last; sample order
       // within a design). The Design dropdown on the right shows just one design.
