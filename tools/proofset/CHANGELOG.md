@@ -1,5 +1,10 @@
 # Changelog
 
+## Pre-prod 1.2.34
+
+- Design tooltip: "Only the email address differs." (was "Only the email address changes between these proofs.").
+- Grid: hovering a proof whose design's proofs differ only by email address marks those addresses in IO orange in every proof of that design. Addresses that are the same in all of them (e.g. a fixed support address) are not marked. When an address sits below the part of the card that is shown, the card glides down to it while hovered and back when the pointer leaves. Not shown in the proof popup or the proof page.
+
 ## Pre-prod 1.2.33
 
 - Reads the campaign's **Recipient Lists** on the Recipients step ("Select Recipient Lists": Include / Exclude Recipient Lists), not only the segment rule. Customers come from every included list, each customer once, minus anyone in an excluded list. The header names the lists ("your customers in Teleflora Team + Aditya_Test_audience"). One included list and nothing excluded is treated as that static segment.

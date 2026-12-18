@@ -782,6 +782,68 @@
     }, 1800);
   }
 
+  // Marks, inside a grid card's email, the addresses that differ between proofs of its design
+  // (card._psVaryEmails). The marks are added once and switched on and off with a class, so hovering
+  // never re-parses the email. The card's iframe is same-origin (sandboxed, no scripts), so ProofSet
+  // edits its DOM directly; nothing is sent anywhere.
+  const EM_ORANGE = '#e48818'; // IO's orange (--ids-orange-500)
+  const EM_ORANGE_BG = '#ffcd9b'; // --ids-orange-200
+  function markEmails(card, on) {
+    const ifr = card.querySelector('.ps-frame iframe');
+    const doc = ifr && ifr.contentDocument;
+    if (!doc || !doc.body) return;
+    if (card._psMarkDoc !== doc) { card._psMarks = null; card._psMarkDoc = doc; } // email re-rendered: mark again
+    if (on && !card._psMarks) {
+      card._psMarks = [];
+      const want = card._psVaryEmails;
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) => (/^(SCRIPT|STYLE|TITLE|TEXTAREA)$/.test(n.parentNode && n.parentNode.nodeName) || !EMAIL_TEST.test(n.nodeValue) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+      });
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach((n) => {
+        const text = n.nodeValue;
+        const re = new RegExp(EMAIL_IN_TEXT.source, 'gi');
+        let m; let last = 0; const frag = doc.createDocumentFragment(); let hit = false;
+        while ((m = re.exec(text))) {
+          if (!want.has(m[0].toLowerCase())) continue;
+          hit = true;
+          frag.appendChild(doc.createTextNode(text.slice(last, m.index)));
+          const mk = doc.createElement('span');
+          mk.className = 'ps-emhl';
+          mk.textContent = m[0];
+          frag.appendChild(mk);
+          card._psMarks.push(mk);
+          last = m.index + m[0].length;
+        }
+        if (!hit) return;
+        frag.appendChild(doc.createTextNode(text.slice(last)));
+        n.parentNode.replaceChild(frag, n);
+      });
+      const st = doc.createElement('style');
+      st.textContent = `html.ps-em-on .ps-emhl{background:${EM_ORANGE_BG}!important;color:#2c3546!important;box-shadow:0 0 0 4px ${EM_ORANGE}!important;border-radius:2px}`;
+      (doc.head || doc.documentElement).appendChild(st);
+    }
+    doc.documentElement.classList.toggle('ps-em-on', !!on);
+    // Pan the card so the first visible mark is in view (cards show at most CFG.cardMaxHeight).
+    let pan = 0;
+    if (on && card._psMarks && card._psLayoutInfo) {
+      const { scale, frameH, fullH } = card._psLayoutInfo();
+      const mk = card._psMarks.find((x) => x.getClientRects().length && x.getBoundingClientRect().height);
+      if (mk) {
+        const y = (mk.getBoundingClientRect().top + (doc.defaultView ? doc.defaultView.scrollY : 0)) * scale;
+        if (y > frameH - 30) pan = Math.max(0, Math.min(y - frameH / 2, fullH - frameH));
+      }
+    }
+    if ((card._psPan || 0) !== pan) {
+      card._psPan = pan;
+      ifr.style.transition = 'transform .45s ease'; // only the pan glides; resizes stay instant
+      if (card._psLayout) card._psLayout();
+      setTimeout(() => { ifr.style.transition = ''; }, 500);
+    }
+  }
+  const EMAIL_TEST = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/i;
+
   // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
   const DESIGN_COLORS = ['#0a2ecc', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#a21caf'];
   const designLetter = (i) => (i >= 26 ? String.fromCharCode(65 + Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
@@ -2103,6 +2165,11 @@
       const imgListDiffers = (a, b) => a.length !== b.length || a.some((u, k) => u !== b[k]);
       designs.forEach((d) => {
         d.emailOnly = d.n > 1 && emailSets[d.sg].size > 1;
+        if (d.emailOnly) {
+          // Addresses shown in every proof of this design (e.g. a fixed support address) are not marked.
+          const lists = sigs.map((sg, i) => (sg === d.sg ? (parts[i].emails || []).map((e) => e.toLowerCase()) : null)).filter(Boolean);
+          d.sharedEmails = new Set(lists[0].filter((e) => lists.every((l) => l.includes(e))));
+        }
         d.textDiff = !!refD && d !== refD && d.parts.text !== refD.parts.text;
         d.imgDiff = !!refD && d !== refD && imgListDiffers(d.parts.imgs, refD.parts.imgs);
       });
@@ -2114,7 +2181,7 @@
               : d.imgDiff ? `Some images differ from Design ${refD.letter}.`
                 : `Looks the same as Design ${refD.letter}; only an image file name differs.`);
         }
-        if (d.emailOnly) lines.push('Only the email address changes between these proofs.');
+        if (d.emailOnly) lines.push('Only the email address differs.');
         return lines.join('\n');
       };
       const paintTips = () => document.querySelectorAll('[data-dl]').forEach((el) => {
@@ -2141,6 +2208,9 @@
         paintFlags(cards[i], flagsFor(r));
         const d = bySig.get(sigs[i]);
         cards[i]._psDesign = d ? d.letter : '';
+        // Email addresses that differ between this design's proofs: marked in IO orange on hover.
+        cards[i]._psVaryEmails = d && d.emailOnly && !view.test
+          ? new Set((parts[i].emails || []).map((e) => e.toLowerCase()).filter((e) => !d.sharedEmails.has(e))) : null;
         const ver = cards[i].querySelector('.ps-ver');
         const note = cards[i].querySelector('.ps-dnote');
         if (d && !view.test) {
@@ -2156,10 +2226,14 @@
       });
 
       // Hovering a card outlines every proof with the same design (no dimming: proofs are already ordered by design).
+      // When those proofs differ only by email address, the addresses are marked in IO orange in each of
+      // them, and a card whose address sits below its visible part pans down to show it.
       function highlight(letter) {
         [...grid.querySelectorAll('.ps-card')].forEach((c) => {
           const on = !!letter && c._psDesign === letter;
           c.classList.toggle('ps-hl', on);
+          if (c._psVaryEmails && c._psVaryEmails.size) markEmails(c, on);
+          else if (c._psPan) markEmails(c, false);
         });
       }
 
@@ -2270,8 +2344,14 @@
         const scale = Math.min(1, (frame.clientWidth || 300) / natural.w);
         ifr.style.width = natural.w + 'px';
         ifr.style.height = natural.h + 'px';
-        ifr.style.transform = `scale(${scale})`;
+        // card._psPan: how far the email is moved up (in card pixels) to show a marked address.
+        ifr.style.transform = `translateY(${-(card._psPan || 0)}px) scale(${scale})`;
         frame.style.height = Math.min(natural.h * scale, CFG.cardMaxHeight) + 'px';
+      };
+      card._psLayout = layout;
+      card._psLayoutInfo = () => {
+        const scale = Math.min(1, (frame.clientWidth || 300) / natural.w);
+        return { scale, frameH: frame.clientHeight || Math.min(natural.h * scale, CFG.cardMaxHeight), fullH: natural.h * scale };
       };
       ifr.style.width = baseW + 'px';
       ifr.style.height = '1200px';
