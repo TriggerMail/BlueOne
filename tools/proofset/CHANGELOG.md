@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.36
+
+- Email differences shown from a design badge go away as soon as the pointer leaves that design's proofs: the proofs glide back to the top. Moving between proofs of the same design keeps them shown. Click and Esc work as before.
+
 ## Pre-prod 1.2.35
 
 - Email differences are shown on request instead of on hover. Designs whose proofs differ only by email address have an **@** in their badge ("(A) 4 proofs @"). Click the badge to mark the addresses in IO orange in every proof of that design and glide each proof to its address; click again (or press Esc) to put them back. Each design is turned on and off on its own. Hovering a proof only outlines its design again.

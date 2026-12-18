@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.35
+// @version      1.2.36
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.35';
+  const VERSION = '1.2.36';
   // The install file on the BlueOne GitHub Pages site (a small loader; its header carries @version).
   const UPDATE_URL = IS_PROD
     ? 'https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js'
@@ -2187,7 +2187,7 @@
               : d.imgDiff ? `Some images differ from Design ${refD.letter}.`
                 : `Looks the same as Design ${refD.letter}; only an image file name differs.`);
         }
-        if (d.emailOnly) lines.push('Only the email address differs.', `Click to ${grid._psEmailOn && grid._psEmailOn.has(d.letter) ? 'hide' : 'show'} where.`);
+        if (d.emailOnly) lines.push('Only the email address differs.', 'Click to show where.');
         return lines.join('\n');
       };
       const paintTips = () => document.querySelectorAll('[data-dl]').forEach((el) => {
@@ -2235,7 +2235,17 @@
         if (!cards[i]._psHover) {
           cards[i]._psHover = true;
           cards[i].addEventListener('mouseenter', () => highlight(cards[i]._psDesign));
-          cards[i].addEventListener('mouseleave', () => highlight(''));
+          cards[i].addEventListener('mouseleave', (e) => {
+            highlight('');
+            // Email differences shown from a badge stay only while the pointer is on that design's proofs:
+            // leaving them (not just moving to another proof of the same design) puts the proofs back.
+            const l = cards[i]._psDesign;
+            const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.ps-card');
+            if (l && grid._psEmailOn && grid._psEmailOn.has(l) && !(to && to._psDesign === l)) {
+              grid._psEmailOn.delete(l);
+              if (grid._psApplyEmail) grid._psApplyEmail();
+            }
+          });
         }
       });
 

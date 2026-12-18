@@ -2185,7 +2185,7 @@
               : d.imgDiff ? `Some images differ from Design ${refD.letter}.`
                 : `Looks the same as Design ${refD.letter}; only an image file name differs.`);
         }
-        if (d.emailOnly) lines.push('Only the email address differs.', `Click to ${grid._psEmailOn && grid._psEmailOn.has(d.letter) ? 'hide' : 'show'} where.`);
+        if (d.emailOnly) lines.push('Only the email address differs.', 'Click to show where.');
         return lines.join('\n');
       };
       const paintTips = () => document.querySelectorAll('[data-dl]').forEach((el) => {
@@ -2233,7 +2233,17 @@
         if (!cards[i]._psHover) {
           cards[i]._psHover = true;
           cards[i].addEventListener('mouseenter', () => highlight(cards[i]._psDesign));
-          cards[i].addEventListener('mouseleave', () => highlight(''));
+          cards[i].addEventListener('mouseleave', (e) => {
+            highlight('');
+            // Email differences shown from a badge stay only while the pointer is on that design's proofs:
+            // leaving them (not just moving to another proof of the same design) puts the proofs back.
+            const l = cards[i]._psDesign;
+            const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.ps-card');
+            if (l && grid._psEmailOn && grid._psEmailOn.has(l) && !(to && to._psDesign === l)) {
+              grid._psEmailOn.delete(l);
+              if (grid._psApplyEmail) grid._psApplyEmail();
+            }
+          });
         }
       });
 
