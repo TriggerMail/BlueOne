@@ -68,11 +68,16 @@
   const LS_AUDIENCE = (cid) => `proofset:audience:${PANEL}:${cid}`; // legacy (v0.1 to v0.5)
   const LS_CAMPAIGN_AUD = (cid) => `proofset:campaign-audience:${PANEL}:${cid}`; // captured from Recipients
   const LS_OVERRIDE_AUD = (cid) => `proofset:override-audience:${PANEL}:${cid}`; // pasted segment link
+  // Recipient Lists audiences (several static segments) live under their own key, so builds that
+  // don't know this audience type (e.g. an older production install) never read one.
+  const LS_CAMPAIGN_LISTS = (cid) => `proofset:campaign-lists:${PANEL}:${cid}`;
   const SS_USERS = (cid, aud) => `proofset:users:${PANEL}:${cid}:${aud.type}_${aud.id}`;
   const fnv = (str) => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   const SS_EMAILS = (cid, id) => `proofset:rule-emails:${PANEL}:${cid}:${id}`;
   // How an audience is described in tooltips.
-  const audDesc = (a) => (a.type === 'emails' ? `${a.name}, from the Recipients step` : `${a.name} (${a.type} segment #${a.id})`);
+  const audDesc = (a) => (a.type === 'emails' ? `${a.name}, from the Recipients step`
+    : a.type === 'lists' ? `${a.name} (Recipient Lists: static segments ${a.include.map((l) => '#' + l.id).join(', ')}${a.exclude && a.exclude.length ? `; excluding ${a.exclude.map((l) => l.name).join(', ')}` : ''})`
+      : `${a.name} (${a.type} segment #${a.id})`);
 
   /* ---------------- helpers ---------------- */
 
@@ -187,13 +192,17 @@
     localStorage.removeItem(LS_AUDIENCE(cid));
   }
   // The campaign's own audience, as set on its Recipients step.
-  function getCampaignAudience(cid) { migrateAudience(cid); return readLS(LS_CAMPAIGN_AUD(cid)); }
-  function setCampaignAudience(cid, aud) { localStorage.setItem(LS_CAMPAIGN_AUD(cid), JSON.stringify({ ...aud, source: 'campaign' })); }
+  function getCampaignAudience(cid) { migrateAudience(cid); return readLS(LS_CAMPAIGN_LISTS(cid)) || readLS(LS_CAMPAIGN_AUD(cid)); }
+  function setCampaignAudience(cid, aud) {
+    if (aud.type === 'lists') { localStorage.setItem(LS_CAMPAIGN_LISTS(cid), JSON.stringify({ ...aud, source: 'campaign' })); return; }
+    localStorage.removeItem(LS_CAMPAIGN_LISTS(cid)); // the campaign's audience is now a single segment or an email rule
+    localStorage.setItem(LS_CAMPAIGN_AUD(cid), JSON.stringify({ ...aud, source: 'campaign' }));
+  }
   // A segment the user chose instead, via "Change audience".
   function getOverrideAudience(cid) { migrateAudience(cid); return readLS(LS_OVERRIDE_AUD(cid)); }
   function setOverrideAudience(cid, aud) { localStorage.setItem(LS_OVERRIDE_AUD(cid), JSON.stringify({ ...aud, source: 'manual' })); }
   function clearOverrideAudience(cid) { localStorage.removeItem(LS_OVERRIDE_AUD(cid)); }
-  const sameAud = (a, b) => !!a && !!b && a.type === b.type && Number(a.id) === Number(b.id);
+  const sameAud = (a, b) => !!a && !!b && a.type === b.type && String(a.id) === String(b.id);
   // Audience in use: the user's choice if any, otherwise the campaign's own.
   function getAudience(cid) { return getOverrideAudience(cid) || getCampaignAudience(cid); }
 
@@ -215,6 +224,18 @@
       if (!json?.next_page_url) break;
     }
     return all;
+  }
+
+  // Reads the "Select Recipient Lists" box on the Recipients step: the static segments chosen under
+  // Include / Exclude Recipient Lists (IO keeps their ids in its NEWSLETTER_STORE). Only filled on the
+  // Recipients step itself, like the segment rule. Null when nothing is included.
+  function readRecipientLists() {
+    const g = store() && store().getters;
+    if (!g) return null;
+    const ids = (k) => (Array.isArray(g[k]) ? g[k] : []).map((x) => Number(x && typeof x === 'object' ? (x.id ?? x.value) : x)).filter((n) => Number.isFinite(n) && n > 0);
+    const include = [...new Set(ids('NEWSLETTER_STORE/getIncludedStaticSegmentsLists'))];
+    const exclude = [...new Set(ids('NEWSLETTER_STORE/getExcludedStaticSegmentsLists'))].filter((n) => !include.includes(n));
+    return include.length ? { include, exclude } : null;
   }
 
   // Reads the segment rule shown on the Recipients step (e.g. "Static Segment Name is X").
@@ -293,10 +314,24 @@
   async function captureAudienceOnRecipients() {
     const ci = campaignInfo();
     if (!ci || ci.step !== 'recipients') return;
-    const rule = readRecipientRule();
-    if (!rule) return;
-    // A saved segment wins; otherwise the email addresses listed in an Email Address attribute rule.
+    const rule = readRecipientRule() || [];
+    // A saved segment in the rule wins; then the Recipient Lists (static segments) chosen above the
+    // rule; otherwise the email addresses listed in an Email Address attribute rule.
     const include = rule.find((r) => !r.negated && r.type !== 'emails');
+    const lists = include ? null : readRecipientLists();
+    if (lists) {
+      const key = `${ci.id}:lists:${lists.include.join(',')}|${lists.exclude.join(',')}`;
+      if (key === lastCapturedKey) return;
+      lastCapturedKey = key;
+      const all = await staticSegmentList();
+      const named = (id) => ({ id, name: (all.find((x) => Number(x.id) === id) || {}).name || `Static segment ${id}` });
+      const inc = lists.include.map(named);
+      const exc = lists.exclude.map(named);
+      // One list and nothing excluded: the same audience as that static segment.
+      if (inc.length === 1 && !exc.length) setCampaignAudience(ci.id, { type: 'static', id: inc[0].id, name: inc[0].name });
+      else setCampaignAudience(ci.id, { type: 'lists', id: fnv(key.split(':').slice(2).join(':')), name: inc.map((l) => l.name).join(' + '), include: inc, exclude: exc });
+      return;
+    }
     if (!include) {
       const emails = [...new Set(rule.filter((r) => !r.negated && r.type === 'emails').flatMap((r) => r.emails))];
       if (!emails.length) return;
@@ -367,7 +402,7 @@
       }
     } catch (e) { res = null; }
     if (res) sizeCache.set(key, { at: Date.now(), ...res });
-    return res || sizeCache.get(key) || null; // static: filled in when the records are read
+    return res || sizeCache.get(key) || null; // static and Recipient Lists: filled in when the records are read
   }
 
   /* ---------------- users ---------------- */
@@ -391,6 +426,7 @@
         // Static segments: IO returns the whole list (no "next") with its count, or a page plus totalCount.
         const total = Number(d.totalCount) || (!d.next && Number(d.count)) || 0;
         if (aud.type === 'static' && total) sizeCache.set(`static_${aud.id}`, { at: Date.now(), n: total, exact: !!(d.totalCount || !d.next) });
+        contacts.complete = !d.next; // the whole list came back (no further page)
         return contacts;
       }
       if (st === 'done' && !primed) {
@@ -403,6 +439,30 @@
       await sleep(CFG.pollDelayMs);
     }
     throw new Error('Timed out waiting for segment users.');
+  }
+
+  // Recipient Lists: customers in any included static segment, minus those in an excluded one (by
+  // Profile ID), each customer once. The size is exact when every list came back whole.
+  async function fetchListContacts(aud) {
+    const seen = new Set();
+    const out = [];
+    let complete = true;
+    for (const l of aud.include || []) {
+      const cs = await fetchSegmentContacts({ type: 'static', id: l.id });
+      if (!cs.complete) complete = false;
+      cs.forEach((c) => { const k = c.insider_id || c.email; if (k && !seen.has(k)) { seen.add(k); out.push(c); } });
+    }
+    if ((aud.exclude || []).length) {
+      const drop = new Set();
+      for (const l of aud.exclude) (await fetchSegmentContacts({ type: 'static', id: l.id })).forEach((c) => drop.add(c.insider_id || c.email));
+      for (let i = out.length - 1; i >= 0; i--) if (drop.has(out[i].insider_id || out[i].email)) out.splice(i, 1);
+    }
+    if (out.length) {
+      const n = complete ? out.length
+        : (aud.include || []).reduce((a, l) => a + ((sizeCache.get(`static_${l.id}`) || {}).n || 0), 0); // overlaps / excludes not known: an estimate
+      if (n) sizeCache.set(`lists_${aud.id}`, { at: Date.now(), n, exact: complete });
+    }
+    return out;
   }
 
   // Shown when there is no usable audience, so the drawer is never blank. Not a real customer.
@@ -431,9 +491,10 @@
     }
     const ck = `${aud.type}_${aud.id}`;
     const hit = contactsCache.get(ck);
-    const contacts = hit && Date.now() - hit.at < 10 * 60 * 1000 ? hit.contacts : await fetchSegmentContacts(aud);
+    const contacts = hit && Date.now() - hit.at < 10 * 60 * 1000 ? hit.contacts
+      : aud.type === 'lists' ? await fetchListContacts(aud) : await fetchSegmentContacts(aud);
     if (contacts.length && (!hit || hit.contacts !== contacts)) contactsCache.set(ck, { at: Date.now(), contacts });
-    if (!contacts.length) throw audError('empty', 'No customers were found in this segment.');
+    if (!contacts.length) throw audError('empty', aud.type === 'lists' ? 'No customers were found in these Recipient Lists.' : 'No customers were found in this segment.');
     // An email can only go to customers with an email address; a segment with none is not valid here.
     const usable = contacts.filter((c) => c.insider_id && /@/.test(c.email || ''));
     if (!usable.length) throw audError('noemail', "This seems to be an invalid segment: it doesn't contain email addresses for this partner.");

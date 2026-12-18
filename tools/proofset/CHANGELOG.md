@@ -1,5 +1,11 @@
 # Changelog
 
+## Pre-prod 1.2.33
+
+- Reads the campaign's **Recipient Lists** on the Recipients step ("Select Recipient Lists": Include / Exclude Recipient Lists), not only the segment rule. Customers come from every included list, each customer once, minus anyone in an excluded list. The header names the lists ("your customers in Teleflora Team + Aditya_Test_audience"). One included list and nothing excluded is treated as that static segment.
+- Order when a campaign uses more than one: a segment in the rule first, then the Recipient Lists, then email addresses in an Email Address rule.
+- Audience size for Recipient Lists is exact when every list loads whole; otherwise the lists' sizes are added up and shown as an estimate.
+
 ## Production 1.3.1 / pre-prod 1.2.32: installs from the BlueOne Pages site
 
 - ProofSet now installs like Proofly (EOA): a small loader userscript on `https://triggermail.github.io/BlueOne/tools/proofset/installation/` (`proofset.user.js`, pre-prod `proofset-preprod.user.js`) that loads the code as a minified bundle pinned by SHA-256. Built and published by the Pages workflow from `main` (production) and `proofset-preprod` (pre-prod).

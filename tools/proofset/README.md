@@ -6,7 +6,7 @@ Bluecore shows proofs of a campaign for several customers from its audience on t
 
 ProofSet is a separate project from Proofly (email client rendering). The two may be combined later.
 
-Current stable version: **1.3.1** (= pre-prod 1.2.32). Pre-prod: 1.2.32.
+Current stable version: **1.3.1** (= pre-prod 1.2.32). Pre-prod: 1.2.33.
 
 ## Install
 
@@ -74,7 +74,7 @@ node build.js --check  # fails if it is out of date (run before committing)
 
 ## Use
 
-1. Open an email campaign. Visit the **Recipients** step once: ProofSet quietly saves the campaign's selected static or dynamic segment in the background.
+1. Open an email campaign. Visit the **Recipients** step once: ProofSet quietly saves the campaign's audience in the background: the segment in the rule, or the static segments chosen under **Select Recipient Lists** (included lists combined, excluded lists left out).
 2. Go to the **Design** step and click **ProofSet** (next to "Preview and Test Message").
 3. To preview a different segment, click **Change audience** (or **Select audience** when ProofSet doesn't know the campaign's audience) next to Refresh Proofs. A dropdown opens: type part of a segment's name (or its ID) and pick it, or paste the segment's link and press Enter. The link then shows the segment's name; **Reset audience** goes back. If the segment has no customers with an email address, ProofSet warns you and shows one test proof for test@useinsider.com. Accepted link shapes (`<panel>` and `<id>` are whatever your segment uses; anything after the id, such as `?currentTab=...` or `/contacts`, is ignored):
    - `https://<panel>.inone.useinsider.com/dynamic-segments/<id>`
